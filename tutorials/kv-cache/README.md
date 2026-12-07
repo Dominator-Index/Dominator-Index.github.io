@@ -27,6 +27,12 @@ The tutorial's JavaScript is excluded from the legacy Jekyll Uglifier pass in `_
 
 `prefill.js`, `prefill.css`, and `prefill-translations.js` supply the two demonstrations and bilingual text. The page shares the main tutorial's styles, language/theme preferences, and reference metadata. D01 links to the additional vLLM chunked-prefill documentation, with an access date. The P/W bibliography download covers the shared main library.
 
+## Attention-share figure
+
+`attention-share.html` is chapter 01A. It defines region share as a sum of normalized token attention weights, with a linked Query-to-token diagram, regional bars, editable logits, and a time heatmap/trace. `attention-share.js`, `attention-share.css`, and `attention-share-translations.js` provide the presentation. The numerical calculation is `regionShares` in `compute.js`. `attention-share-example.svg` and `.png` provide the default Chinese diagram for sharing.
+
+The worked example has six visible tokens and three disjoint regions, with shares of 15%, 25%, and 60%. Time traces use authored teaching data. The paper discussion cites DynamicKV Figure 1 and Section 4.2, Equation (2), states the aggregation denominator, and distinguishes regional totals from per-token averages. The current diagram can be exported as a standalone SVG.
+
 ## Validation
 
 ```bash

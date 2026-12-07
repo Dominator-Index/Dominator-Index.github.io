@@ -19,6 +19,12 @@ A Chinese/English guide from causal attention to DynamicKV, with a language swit
 
 [Paper archive and reading notes](https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial)
 
+### 01A · Attention share: from token weights to regions
+
+[**Open the attention-share figure**]({{ '/tutorials/kv-cache/attention-share.html' | relative_url }})
+
+Adjust token scores to see softmax weights and regional percentages change. A linked heatmap and time trace explain the attention dynamics in DynamicKV Figure 1. Includes bilingual explanations, source references, and SVG export.
+
 ### 02A · Prefill: from prompt to the first token
 
 [**Open the prefill deep dive**]({{ '/tutorials/kv-cache/prefill.html' | relative_url }})

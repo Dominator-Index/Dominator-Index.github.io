@@ -36,6 +36,18 @@ assert.equal(
 );
 assert.deepEqual(K.attention([1, 0], [[1, 0]], [[3, 4]]), [3, 4]);
 assert.equal(K.attentionError(keys, keys), 0);
+const shares = K.regionShares([1, 2, 2, 3, 5, 7].map(Math.log), [0, 0, 1, 1, 2, 2]);
+[0.15, 0.25, 0.6].forEach((expected, i) => assert(Math.abs(shares.shares[i] - expected) < 1e-12));
+assert(Math.abs(shares.weights.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+const shiftedShares = K.regionShares(
+  [1, 2, 2, 3, 5, 7].map((x) => Math.log(x) + 1000),
+  [0, 0, 1, 1, 2, 2]
+);
+shares.shares.forEach((expected, i) => assert(Math.abs(shiftedShares.shares[i] - expected) < 1e-12));
+const unequal = K.regionShares(Array(10).fill(0), [0, 0, 1, 1, 1, 1, 2, 2, 2, 2]);
+[0.2, 0.4, 0.4].forEach((expected, i) => assert(Math.abs(unequal.shares[i] - expected) < 1e-12));
+assert.throws(() => K.regionShares([], []), RangeError);
+assert.throws(() => K.regionShares([0, 1], [0]), RangeError);
 for (let phase = 0; phase < 5; phase++) {
   for (const budget of [1, 2, 3, 6]) {
     for (const policy of ["joint", "demand", "risk"]) {
@@ -72,8 +84,9 @@ assert(bib.includes("@unpublished{KVLabP11,"), "DynamicKV must not be represente
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "translations.js"), "utf8"), context);
 assert(Object.values(context.window.KV_TRANSLATIONS).every((value) => typeof value === "string" && value.trim()));
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "prefill-translations.js"), "utf8"), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "attention-share-translations.js"), "utf8"), context);
 assert(Object.values(context.window.KV_TRANSLATIONS).every((value) => typeof value === "string" && value.trim()));
-for (const filename of ["index.html", "prefill.html"]) {
+for (const filename of ["index.html", "prefill.html", "attention-share.html"]) {
   const html = fs.readFileSync(path.join(__dirname, filename), "utf8");
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]);
   assert.equal(new Set(ids).size, ids.length, "Duplicate HTML IDs in " + filename);

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN" data-title-zh="Attention share 图解 · KV Cache Lab" data-title-en="Attention share explained · KV Cache Lab">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attention share 图解 · KV Cache Lab</title>
+    <meta name="description" content="Attention share 图解：从 softmax 权重到区域注意力占比，交互查看 DynamicKV 中的时间变化与统计口径。" />
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="attention-share.css" />
+    <script defer src="compute.js"></script>
+    <script defer src="resources.js"></script>
+    <script defer src="translations.js"></script>
+    <script defer src="attention-share-translations.js"></script>
+    <script defer src="i18n.js"></script>
+    <script defer src="attention-share.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="index.html"
+        ><span class="brand-mark" aria-hidden="true">K<span>/</span>V</span
+        ><span><strong>KV Cache Lab</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <div class="language-switch" role="group" aria-label="Language / 语言" data-language-control>
+          <button type="button" data-language="zh" lang="zh-CN" aria-label="切换为中文" aria-pressed="true" class="active">中文</button>
+          <button type="button" data-language="en" lang="en" aria-label="Switch to English" aria-pressed="false">EN</button>
+        </div>
+        <a href="../../tutorials/">所有教程</a><button id="theme-button" class="text-button" aria-label="切换深浅主题">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">ATTENTION SHARE <span>01—04</span></div>
+        <nav id="chapter-nav">
+          <a href="#meaning"><span>01</span>从 token 权重到区域占比</a><a href="#explore"><span>02</span>动手调整注意力分布</a
+          ><a href="#paper"><span>03</span>怎样读 DynamicKV 的图</a><a href="#sources"><span>04</span>参考文献</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+        <p class="sidebar-note">先看每个 token 的权重，再把它们汇总到 region。</p>
+        <a class="source-link" href="index.html">返回 KV Cache 主教程</a>
+      </aside>
+      <main id="main">
+        <section class="hero" id="share-intro">
+          <div class="eyebrow">01A / KV CACHE DEEP DIVE</div>
+          <h1 id="hero-title">Attention share：一个区域分到多少注意力？</h1>
+          <p class="hero-deck">
+            在 DynamicKV 的 Figure 1 中，Attention share 表示历史区域获得的注意力份额。先看一个 Query：它对各个 token 的注意力权重合计为
+            1，把同一区域的权重加起来，就得到该区域的占比。
+          </p>
+          <div class="hero-meta"><span>中文 / English</span><span>专题 01A · 更新于 2026.12.07</span></div>
+          <div class="hero-bottom">
+            <a class="button primary" href="#explore">查看交互图</a><a class="button secondary" href="index.html#dynamickv">回到 DynamicKV 主章节</a>
+          </div>
+        </section>
+        <section id="meaning" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 01</p>
+              <h2>从 token 权重到区域占比</h2>
+            </div>
+          </div>
+          <p>
+            对某一层、某一个 attention 头，当前 Query 与各个可见 Key 计算匹配分数 z。softmax 将这些分数转成权重 α，再用这些权重对 Value 求和。
+            <a class="cite" href="#ref-P01">[P01]</a> <a class="cite" href="#ref-W01">[W01]</a>
+          </p>
+          <div class="equation compact">
+            <span>z<sub>k</sub> = q · k<sub>k</sub> / √d<sub>h</sub></span
+            ><span>α<sub>k</sub> = exp(z<sub>k</sub>) / Σ<sub>j</sub> exp(z<sub>j</sub>)</span
+            ><strong>o = Σ<sub>k</sub> α<sub>k</sub> v<sub>k</sub></strong>
+          </div>
+          <p>
+            如果 region R₁ 包含两个 token，它们的权重分别是 0.05 和 0.10，那么 R₁ 的 attention share 就是 15%。本页先把所有可见 token 划分到互不重叠的
+            region，因此所有区域占比合计为 100%。
+          </p>
+          <div class="equation compact">
+            <strong
+              >Share(R<sub>p</sub>) = 100% × Σ<sub>k ∈ R<sub>p</sub></sub> α<sub>k</sub></strong
+            ><span>R₁: 5% + 10% = 15%　 R₂: 10% + 15% = 25%　 R₃: 25% + 35% = 60%</span>
+          </div>
+          <p>
+            在这个例子中，R₃ 获得了当前 attention 权重的 60%。Value 的数值、方向以及后续网络计算共同决定最终输出，实际任务表现还需要结合生成结果评估。
+          </p>
+        </section>
+        <section id="explore" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 02</p>
+              <h2>动手调整注意力分布</h2>
+            </div>
+          </div>
+          <p>
+            图中有 6 个 token，分为 3 个区域。选择生成阶段，或拖动分数滑块，观察 token
+            权重、区域占比和时间轨迹如何一起变化。图中的数据用于演示计算过程。
+          </p>
+          <div class="lab share-lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">QUERY → TOKENS → REGIONS</span>
+                <h3>把注意力权重加起来</h3>
+              </div>
+              <span class="badge">教学数据 · 单层单头</span>
+            </div>
+            <div class="toolbar">
+              <label>生成阶段<select id="share-step"></select></label><button id="share-reset" class="button secondary">重置数据</button
+              ><button id="share-download" class="text-button">下载当前图 SVG</button>
+            </div>
+            <div id="share-diagram" class="share-diagram"></div>
+            <p class="share-static-link"><a href="attention-share-example.png" download>静态示例图（中文 PNG）</a></p>
+            <div id="share-bars" class="share-bars" aria-live="polite"></div>
+            <details>
+              <summary>展开：调整 6 个 token 的匹配分数 z</summary>
+              <div class="detail-body">
+                <p>提高一个 token 的 z，会提高它在 softmax 中的相对权重。所有 token 的权重会一起重新归一化。</p>
+                <div id="share-controls" class="share-controls"></div>
+              </div>
+            </details>
+            <p id="share-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+          <h3>同一个区域的占比会随阶段变化</h3>
+          <p>
+            下面每一列是一轮 Query 的分布，每一行是一个固定 region。三个区域从 t₁
+            起均已存在。点击热力图单元格，可选中阶段和区域；上图会显示该阶段的具体计算。色标固定为 0–100% 的线性刻度。
+          </p>
+          <div class="lab">
+            <div id="share-heatmap" class="share-heatmap"></div>
+            <div class="share-color-scale"><span>0%</span><span class="share-gradient"></span><span>100%</span></div>
+            <div id="share-line" class="share-line"></div>
+            <p id="share-timeline-note" class="lab-note" aria-live="polite"></p>
+          </div>
+        </section>
+        <section id="paper" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 03</p>
+              <h2>怎样读 DynamicKV 的图</h2>
+            </div>
+          </div>
+          <p>
+            DynamicKV 的 Figure 1 横轴是已生成的 token 数，单位 k 表示千。纵轴是 Region Index。颜色表示 Attention share
+            (%)，橙色框标出经过低关注阶段后重新获得关注的区域。右侧小图展开选定区域的变化。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+          <p>原图色条包含 0.1、1、10、100 等对数刻度。阅读时结合色条判断占比，再沿同一行观察一个历史区域的变化。</p>
+          <h3>跨层、跨头、跨 Query 怎样统计？</h3>
+          <p>
+            论文 §4.2、公式 (2) 定义了下一统计区间的区域 attention mass：先对区域内 token、各层和各头求和，再对区间内 Query
+            数取平均。区域内部采用总和，便于评估整个区域的精度分配。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+          <div class="equation compact">
+            <strong
+              >A<sub>p,t</sub><sup>next</sup> = (1 / |Q<sub>t</sub>|) Σ<sub>q ∈ Q<sub>t</sub></sub> Σ<sub>ℓ,h</sub> Σ<sub>k ∈ K<sub>p</sub></sub>
+              α<sub>ℓhqk</sub></strong
+            >
+          </div>
+          <p>
+            将统计量表示为百分比时，需要明确分母。本页使用完整可见 token 集合进行归一化。若对固定的 L 层、H 个头求和，且 region 完整覆盖各 Query
+            的可见位置，总质量为 L×H，可用 100%×Aₚ/(L×H) 转成占比。若只统计部分历史区域，应注明这个选定集合。
+          </p>
+          <p>
+            区域总和与每 token 平均值回答不同的问题。例如每个 token 的权重均为 0.1，含 2 个 token 的区域占 20%，含 4 个 token 的区域占 40%，两者的每
+            token 平均权重均为 0.1。
+          </p>
+          <h3>把观测值连接到 DynamicKV 的预测</h3>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>量</th>
+                  <th>含义</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Attention share</td>
+                  <td>已观察到的注意力权重，按选定统计口径归一化为占比。</td>
+                </tr>
+                <tr>
+                  <td>π</td>
+                  <td>预测下一阶段区域 attention mass 超过阈值的分数。</td>
+                </tr>
+                <tr>
+                  <td>d</td>
+                  <td>预测区域降到低精度后，损害超过阈值的分数。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            DynamicKV 根据过去已完成区间的 attention 统计等特征预测 π，再与 d
+            一起形成预算分配的排序依据。时间图帮助理解“某个历史区域会重新被用到”这一现象。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+        </section>
+        <section id="sources" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 04</p>
+              <h2>参考文献</h2>
+            </div>
+          </div>
+          <p>编号沿用主教程。P01 提供 attention 的数学定义，P11 提供 Attention share 的图示语境和区域统计公式。</p>
+          <div id="share-references" class="resource-list"></div>
+        </section>
+        <footer class="footer">
+          <span>© Zhuoli Ouyang · KV Cache Lab</span><a href="index.html">返回 KV Cache 主教程</a><a href="#hero-title">返回顶部</a>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

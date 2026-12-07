@@ -120,6 +120,10 @@
             ><span>v<sub>t</sub> = h<sub>t</sub>W<sub>V</sub></span
             ><strong>o<sub>t</sub> = softmax(q<sub>t</sub>K<sub>1:t</sub><sup>T</sup> / √d<sub>h</sub>)V<sub>1:t</sub></strong>
           </div>
+          <div class="callout">
+            <a href="attention-share.html">专题 01A · Attention share：从 token 权重到区域占比 →</a>
+            <p>用交互图查看注意力如何分给各个 token，并汇总到历史 region。</p>
+          </div>
           <h3>为什么旧的 K/V 不会过期？</h3>
           <p>
             在标准因果 decoder 中，位置 s 只能看见 1…s。追加位置 t &gt; s 不会改变 s 的输入依赖。只要权重、前缀、位置编码与 mask
@@ -486,6 +490,7 @@
             <span class="badge purple">ICLR 2027 · Under review</span>
             <p>Predictive and Reversible KV-Cache Precision Allocation for Agentic LLM Inference</p>
             <a href="#ref-P11">原文与阅读问题 [P11]</a>
+            <a href="attention-share.html#paper">图解 Figure 1 的 Attention share →</a>
           </div>
           <p>
             <strong>是的，DynamicKV 属于 KV Cache 量化与动态混合精度管理。</strong>它关心长链推理和 agent

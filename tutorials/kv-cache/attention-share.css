@@ -1,0 +1,156 @@
+.share-diagram {
+  width: 100%;
+  margin: 12px 0 20px;
+}
+.share-diagram svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.share-bars {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.share-bar-row {
+  display: grid;
+  grid-template-columns: 165px 1fr 65px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.share-bar-row.active {
+  border-color: var(--line);
+  background: var(--bg);
+}
+.share-bar-row strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.share-bar-track {
+  background: var(--line);
+  border-radius: 3px;
+  height: 12px;
+  overflow: hidden;
+}
+.share-bar-track > span {
+  display: block;
+  height: 100%;
+}
+.share-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 20px;
+}
+.share-control {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  border-top: 2px solid var(--region-color);
+  padding-top: 10px;
+}
+.share-control > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.share-control output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.share-control small {
+  color: var(--region-color);
+}
+.share-heatmap {
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+.share-heat-grid {
+  display: grid;
+  grid-template-columns: 45px repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 510px;
+}
+.share-heat-heading {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.share-row-label {
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+.share-heat-cell {
+  min-height: 43px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  padding: 7px 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.share-heat-cell.selected {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px white;
+}
+.share-color-scale {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--muted);
+}
+.share-gradient {
+  width: 130px;
+  height: 10px;
+  background: linear-gradient(to right, rgb(235, 244, 243), rgb(0, 127, 115));
+  border: 1px solid var(--line);
+}
+.share-line {
+  margin-top: 24px;
+}
+.share-line svg {
+  display: block;
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .share-controls {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .share-bar-row {
+    grid-template-columns: 100px 1fr 54px;
+    gap: 7px;
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 400px) {
+  .share-bar-row {
+    grid-template-columns: 85px 1fr 50px;
+  }
+}
+@media print {
+  .share-diagram,
+  .share-heat-grid,
+  .share-line {
+    break-inside: avoid;
+  }
+  .share-controls {
+    display: none;
+  }
+}
+
+.share-static-link {
+  font-size: 12px;
+  text-align: right;
+  margin: -8px 0 20px;
+}

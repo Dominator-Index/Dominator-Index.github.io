@@ -319,4 +319,8 @@ window.KV_TRANSLATIONS = {
   "专题 02A · 什么是 Prefill？从输入到第一个 token →": "Deep dive 02A · What is prefill? From prompt to first token →",
   "单独查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。":
     "Explore how prefill computes, how it hands off to decode, and an interactive chunked-prefill walkthrough.",
+  "专题 01A · Attention share：从 token 权重到区域占比 →": "Deep dive 01A · Attention share: from token weights to region percentages →",
+  "用交互图查看注意力如何分给各个 token，并汇总到历史 region。":
+    "Explore how attention is distributed across tokens and summed within historical regions.",
+  "图解 Figure 1 的 Attention share →": "Understanding Attention share in Figure 1 →",
 };

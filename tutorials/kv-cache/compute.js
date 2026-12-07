@@ -71,6 +71,24 @@
         )
     );
   }
+  function regionShares(logits, membership) {
+    if (
+      !logits.length ||
+      logits.length !== membership.length ||
+      logits.some((x) => !Number.isFinite(x)) ||
+      membership.some((g) => !Number.isInteger(g) || g < 0 || g >= logits.length)
+    )
+      throw new RangeError("Invalid attention inputs");
+    const maximum = Math.max(...logits),
+      exponentials = logits.map((x) => Math.exp(x - maximum));
+    const total = exponentials.reduce((sum, x) => sum + x, 0),
+      weights = exponentials.map((x) => x / total);
+    const shares = Array.from({ length: Math.max(...membership) + 1 }, () => 0);
+    weights.forEach((weight, i) => {
+      shares[membership[i]] += weight;
+    });
+    return { weights, shares };
+  }
   function pageStats(lengths, block, capacity = 24) {
     const active = lengths.filter((x) => x > 0),
       used = active.reduce((a, b) => a + b, 0);
@@ -120,5 +138,5 @@
       hostRatio: (6 * 4) / (6 * 16),
     };
   }
-  return { kvBytes, decodeStats, quantize, toyKeys, attention, attentionError, pageStats, commonPrefix, allocation, phases };
+  return { kvBytes, decodeStats, quantize, toyKeys, attention, attentionError, regionShares, pageStats, commonPrefix, allocation, phases };
 });
