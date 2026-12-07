@@ -31,6 +31,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -45,6 +46,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout 🛎️
         uses: actions/checkout@v4
@@ -66,9 +69,46 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: "_site"
+      - name: Wait for artifact availability
+        env:
+          PAGES_API_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.error, urllib.request
+
+          url = (f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+                 f"/actions/runs/{os.environ['GITHUB_RUN_ID']}/artifacts?per_page=100")
+          headers = {
+              "Authorization": f"Bearer {os.environ['PAGES_API_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "pages-artifact-readiness",
+              "Cache-Control": "no-cache",
+          }
+          for attempt in range(12):
+              try:
+                  request = urllib.request.Request(url + f"&check={time.time_ns()}", headers=headers)
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      artifacts = json.load(response)["artifacts"]
+                  matches = [a for a in artifacts if a["name"] == os.environ["PAGES_ARTIFACT_NAME"]]
+                  if len(matches) == 1 and str(matches[0]["id"]) == os.environ["PAGES_ARTIFACT_ID"]:
+                      print("Pages artifact is available.")
+                      # Allow the internal artifact listing used by deploy-pages to catch up.
+                      time.sleep(15)
+                      break
+              except urllib.error.URLError:
+                  print("Artifact metadata is temporarily unavailable.")
+              time.sleep(10)
+          else:
+              raise SystemExit("The uploaded Pages artifact did not become available.")
+          PY
       - name: Deploy to GitHub Pages 🚀
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
