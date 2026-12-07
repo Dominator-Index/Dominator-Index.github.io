@@ -4,6 +4,8 @@ Public URL: https://dominator-index.github.io/tutorials/kv-cache/
 
 A Chinese-language interactive tutorial with nine numbered chapters, six browser-local experiments, and 33 reading resources. The page is static and is copied by the existing Jekyll/GitHub Pages workflow. Navigation is registered in `_pages/tutorials.md`.
 
+The tutorial's JavaScript is excluded from the legacy Jekyll Uglifier pass in `_config.yml`, because that parser does not support its modern browser syntax. The files are served directly.
+
 ## Files
 
 - `index.html`: tutorial narrative, formulas and accessible controls
