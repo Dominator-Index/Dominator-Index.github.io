@@ -1,0 +1,70 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const K = require("./compute.js");
+const example = { batch: 1, layers: 32, length: 8192, heads: 8, dim: 128, bits: 16 };
+assert.equal(K.kvBytes(example).payload, 2 ** 30);
+assert.equal(K.kvBytes({ ...example, heads: 32 }).payload, 4 * 2 ** 30);
+assert.equal(K.kvBytes({ ...example, heads: 1 }).payload, 2 ** 27);
+assert.equal(K.kvBytes({ ...example, bits: 4, batch: 4 }).payload, 2 ** 30);
+assert.equal(K.kvBytes({ ...example, overhead: 25 }).total, 1.25 * 2 ** 30);
+assert.throws(() => K.kvBytes({ ...example, batch: 0 }), RangeError);
+assert.equal(K.decodeStats(0, true).pairs, 10);
+assert.equal(K.decodeStats(8, true).pairs, 12);
+assert.equal(K.decodeStats(8, false).pairs, 78);
+assert.equal(K.decodeStats(8, false).vectors, 0);
+assert.equal(K.pageStats([7, 13, 5, 18], 4).pagedWaste, 9);
+assert.equal(K.pageStats([7, 13, 5, 18], 4).contiguousWaste, 53);
+assert.equal(K.pageStats([7, 0, 5, 18], 4).pagedWaste, 6);
+assert.equal(K.commonPrefix("a b c d", "a b X d").count, 2);
+assert.equal(K.commonPrefix("", "a").count, 0);
+assert.equal(K.commonPrefix(" a   b ", "a b").count, 2);
+const keys = K.toyKeys(true);
+assert(K.quantize(keys, 4, "channel").mse < K.quantize(keys, 4, "token").mse);
+assert(K.quantize(keys, 8, "channel").mse < K.quantize(keys, 2, "channel").mse);
+assert.equal(
+  K.quantize(
+    [
+      [2, 2],
+      [2, 2],
+    ],
+    2,
+    "tensor"
+  ).mse,
+  0
+);
+assert.deepEqual(K.attention([1, 0], [[1, 0]], [[3, 4]]), [3, 4]);
+assert.equal(K.attentionError(keys, keys), 0);
+for (let phase = 0; phase < 5; phase++) {
+  for (const budget of [1, 2, 3, 6]) {
+    for (const policy of ["joint", "demand", "risk"]) {
+      const r = K.allocation(phase, budget, policy);
+      assert.equal(r.selected.length, budget);
+      assert.equal(new Set(r.selected).size, budget);
+      assert.equal(r.regions.filter((x) => x.hot).length, budget);
+      assert(r.gpuRatio >= 0.25 && r.gpuRatio <= 0.5);
+    }
+  }
+}
+assert(K.allocation(0, 2).selected.includes(0));
+assert(!K.allocation(2, 2).selected.includes(0));
+assert(K.allocation(3, 2).selected.includes(0));
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "resources.js"), "utf8"), context);
+const resources = context.window.KV_RESOURCES;
+assert.equal(resources.filter((r) => r.kind === "paper").length, 22);
+assert.equal(resources.filter((r) => r.kind === "web").length, 11);
+assert.equal(new Set(resources.map((r) => r.id)).size, 33);
+const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]);
+assert.equal(new Set(ids).size, ids.length, "Duplicate HTML IDs");
+for (const [, id] of html.matchAll(/href="#ref-([PW]\d{2})"/g))
+  assert(
+    resources.some((r) => r.id === id),
+    "Missing citation " + id
+  );
+for (const [, href] of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+  if (!/^https?:\/\//.test(href) && !href.endsWith("/")) assert(fs.existsSync(path.resolve(__dirname, href)), "Missing asset " + href);
+}
+console.log("PASS: memory units, causal work counts, paging, quantization, reversible allocation, references and local assets.");

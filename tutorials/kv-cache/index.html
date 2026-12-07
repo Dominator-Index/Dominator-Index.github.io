@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="从因果注意力到 DynamicKV：带逐步解码、显存计算、分页、量化与缓存复用实验的中文 KV Cache 教程。" />
+    <meta name="color-scheme" content="light dark" />
+    <title>KV Cache Lab · Zhuoli Ouyang</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="compute.js"></script>
+    <script defer src="resources.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="../../"
+        ><span class="brand-mark" aria-hidden="true">K<span>/</span>V</span
+        ><span><strong>KV Cache Lab</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <a href="../../tutorials/">所有教程</a><button id="theme-button" class="text-button" aria-label="切换深浅主题">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">学习路线 <span>01—09</span></div>
+        <nav id="chapter-nav">
+          <a href="#foundations"><span>01</span>缓存的数学基础</a>
+          <a href="#decoding"><span>02</span>看见逐步解码</a>
+          <a href="#memory"><span>03</span>算清显存开销</a>
+          <a href="#systems"><span>04</span>从缓存到推理系统</a>
+          <a href="#quantization"><span>05</span>量化改变了什么</a>
+          <a href="#dynamickv"><span>06</span>走进 DynamicKV</a>
+          <a href="#reuse"><span>07</span>复用的正确性边界</a>
+          <a href="#library"><span>08</span>分类论文与教程</a>
+          <a href="#practice"><span>09</span>自己动手验证</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+        <p class="sidebar-note">先理解张量，再理解系统。<br />每个演示都可以调整参数。</p>
+        <a class="source-link" href="https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial">本地资料与学习索引</a>
+      </aside>
+      <main id="main">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="eyebrow">ML SYSTEMS / INTERACTIVE TUTORIAL</div>
+          <h1 id="hero-title">看见 <span>KV Cache</span><br />如何工作。</h1>
+          <p class="hero-deck">
+            从一行 attention 到长上下文推理。用可以拖动、比较和逐步运行的实验，理解缓存为何有效、代价在哪里，以及最新论文在改变什么。
+          </p>
+          <div class="hero-meta"><span>中文讲解 · English terminology</span><span>更新于 2026.12.07</span></div>
+          <div class="hero-bottom">
+            <a class="button primary" href="#decoding">开始第一个实验</a><a class="button secondary" href="#library">查看阅读清单</a
+            ><span class="hero-count">9 章 <i>·</i> 6 个实验 <i>·</i> 22 篇论文</span>
+          </div>
+          <div class="overview-strip" aria-label="教程关注的三个维度">
+            <div>
+              <span class="strip-label">REUSE</span><strong>少算一次</strong>
+              <p>历史 K/V 跨解码步复用</p>
+            </div>
+            <div>
+              <span class="strip-label purple">COMPRESS</span><strong>少存一些</strong>
+              <p>头数、token 数与精度预算</p>
+            </div>
+            <div>
+              <span class="strip-label blue">SERVE</span><strong>更好地管理</strong>
+              <p>分页、共享、卸载与调度</p>
+            </div>
+          </div>
+        </section>
+        <noscript
+          ><div class="callout">
+            正文可以直接阅读。交互实验和资料筛选需要启用 JavaScript。完整阅读清单见
+            <a href="https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial">资料仓库</a>。
+          </div></noscript
+        >
+
+        <section id="foundations" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <div>
+              <p class="eyebrow">THE FOUNDATION</p>
+              <h2>缓存的数学基础</h2>
+            </div>
+          </div>
+          <p class="lead">
+            KV Cache 保存的是<strong>每一层、每个历史位置的 Key 和 Value 张量</strong
+            >。它是与输入上下文相关的中间状态，不是模型权重，也不是存放文字的数据库。
+          </p>
+          <div class="qkv-grid">
+            <article>
+              <span class="tensor q">Q</span>
+              <h3>Query · 当前要找什么</h3>
+              <p>当前 token 的查询。下一步有新的 Query，旧 Query 通常无需缓存。</p>
+            </article>
+            <article>
+              <span class="tensor k">K</span>
+              <h3>Key · 用什么来匹配</h3>
+              <p>各历史位置提供匹配特征。当前 Query 与缓存中的所有允许 Key 计算相似度。</p>
+            </article>
+            <article>
+              <span class="tensor v">V</span>
+              <h3>Value · 取回什么信息</h3>
+              <p>按 attention 权重汇总历史信息。Value 也必须跨解码步保留。</p>
+            </article>
+          </div>
+          <div class="equation" aria-label="当前输出等于当前 query 与所有 key 点积，经缩放和 softmax 后，对 value 加权求和">
+            <span>q<sub>t</sub> = h<sub>t</sub>W<sub>Q</sub></span
+            ><span>k<sub>t</sub> = h<sub>t</sub>W<sub>K</sub></span
+            ><span>v<sub>t</sub> = h<sub>t</sub>W<sub>V</sub></span
+            ><strong>o<sub>t</sub> = softmax(q<sub>t</sub>K<sub>1:t</sub><sup>T</sup> / √d<sub>h</sub>)V<sub>1:t</sub></strong>
+          </div>
+          <h3>为什么旧的 K/V 不会过期？</h3>
+          <p>
+            在标准因果 decoder 中，位置 s 只能看见 1…s。追加位置 t &gt; s 不会改变 s 的输入依赖。只要权重、前缀、位置编码与 mask
+            等条件相同，历史位置在每层的隐藏表示都不变，因此它们的 K/V 可以直接复用。实际浮点计算可能因内核与舍入产生微小差异。
+          </p>
+          <p>
+            这可以逐层归纳：第一层的历史输入没有变化，因果 mask
+            又屏蔽未来位置，所以第一层历史输出不变。将同样论证应用到下一层，就得到所有层的缓存可复用。<a class="cite" href="#ref-P01">[P01]</a>
+            <a class="cite" href="#ref-W01">[W01]</a>
+          </p>
+          <details>
+            <summary>展开：形状、mask 和适用范围</summary>
+            <div class="detail-body">
+              <p>
+                常见逻辑形状是 <code>K,V: [B, Hkv, T, dh]</code>。每次单 token 解码的 Query 是 <code>[B, Hq, 1, dh]</code>。GQA 中一组 Query
+                头共享一个 KV 头。实际内核可能按块或转置存储，不必物理连续地采用这个排列。
+              </p>
+              <p>
+                完整注意力通常写作 <code>softmax(QKᵀ / √dh + M)V</code>，其中被屏蔽的位置加负无穷。把分数乘以 0 不会令 softmax 概率为 0。分块 prefill
+                时，mask 也必须正确包含已有前缀的偏移。
+              </p>
+              <p>
+                本教程主要讨论 decoder 的因果 self-attention。encoder 的双向注意力、encoder-decoder 的
+                cross-attention、滑动窗口或混合架构需要分别分析。推理缓存也不等同于训练时的 activation checkpointing。
+              </p>
+            </div>
+          </details>
+          <div class="history">
+            <h3>“最初提出 KV Cache 的论文”怎么找？</h3>
+            <p>
+              目前核对的资料不足以把它归为单篇论文的独立发明。可靠的学习路径是先读 2017 年 Transformer 的架构与因果注意力，再读 2019 年 MQA
+              对增量解码、K/V 存储和带宽成本的明确分析，最后读 2023 年 GQA。不要把“架构源头”直接写成“KV Cache 首次提出”。
+            </p>
+            <div class="timeline">
+              <a href="#ref-P01"><b>2017</b>Transformer<span>Q/K/V 与因果依赖</span></a
+              ><a href="#ref-P02"><b>2019</b>MQA<span>增量解码的 KV 带宽</span></a
+              ><a href="#ref-P03"><b>2023</b>GQA<span>共享 KV 头的折中</span></a>
+            </div>
+          </div>
+        </section>
+
+        <section id="decoding" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / INCREMENTAL DECODING</p>
+              <h2>只为新 token 计算一次</h2>
+            </div>
+          </div>
+          <p>
+            Prefill 一次处理 prompt 的多个位置并建立缓存。最后一个 prompt 位置的输出用来预测第一个新 token。下一次 decode 再把这个新 token
+            输入模型，计算它的 K/V 并追加。<strong>每步仍然要读取历史 K/V</strong>，缓存省下的是重复计算。<a class="cite" href="#ref-P02">[P02]</a>
+          </p>
+          <div class="lab" id="decode-lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">实验 A</span>
+                <h3>一步一步看缓存增长</h3>
+              </div>
+              <span class="badge">结构示意 · 非真实模型输出</span>
+            </div>
+            <div class="toolbar">
+              <button id="decode-prev" class="button secondary">上一步</button><button id="decode-next" class="button primary">下一步</button
+              ><button id="decode-play" class="button secondary" aria-pressed="false">自动播放</button
+              ><button id="decode-reset" class="text-button">重置</button
+              ><label class="inline-check"><input type="checkbox" id="decode-cache" checked /> 使用 KV Cache</label>
+            </div>
+            <label class="range-label" for="decode-step">解码进度 <output id="decode-step-label">Prefill</output></label
+            ><input id="decode-step" type="range" min="0" max="8" value="0" />
+            <div id="token-stream" class="token-stream" aria-label="输入 token 序列"></div>
+            <div class="decode-panels">
+              <div>
+                <h4>本步参与计算的 Q/K/V</h4>
+                <div id="projection-grid" class="projection-grid"></div>
+                <p class="legend">
+                  <span class="key-dot fresh"></span>本步新算 <span class="key-dot cached"></span>从缓存复用
+                  <span class="key-dot muted"></span>不需要旧 Q
+                </p>
+              </div>
+              <div>
+                <h4>本步 attention 的可见位置</h4>
+                <div id="attention-grid" class="attention-grid" role="img" aria-label="因果注意力矩阵"></div>
+                <p class="micro" id="attention-caption"></p>
+              </div>
+            </div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>本步处理位置数</span><strong id="decode-new">4</strong></div>
+              <div><span>每层持久保存的 K/V 向量数</span><strong id="decode-stored">8</strong></div>
+              <div><span>本步有效 Q·K 配对数</span><strong id="decode-pairs">10</strong></div>
+            </div>
+            <p id="decode-explanation" class="lab-note"></p>
+          </div>
+          <div class="two-column">
+            <div>
+              <h3>省掉哪些复杂度？</h3>
+              <p>
+                令当前长度为 t。朴素的全前缀重算要处理 t 个位置，其因果 attention 有 t(t+1)/2 个有效配对。单步缓存解码只有当前 Query，配对数为
+                t。线性投影、FFN 等也只需处理新位置。
+              </p>
+            </div>
+            <div>
+              <h3>为什么仍会越生成越慢？</h3>
+              <p>
+                缓存解码仍需扫描增长中的历史。生成到总长度 T 时，纯 attention 的累计计算仍是 O(T²)，不是
+                O(T)。上面计数不包含投影维度、FFN、通信和内核开销，不能直接当作端到端加速倍数。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="memory" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / MEMORY BUDGET</p>
+              <h2>你的 KV Cache 到底有多大？</h2>
+            </div>
+          </div>
+          <p>
+            标准同构 decoder 的未分片 KV 数据载荷，可以用一个乘法式估算。这里的 T 是<strong>已缓存的 prompt 与生成 token 的总长度</strong>，b
+            是每个数值的位数。
+          </p>
+          <div class="equation compact">
+            <strong>M<sub>KV</sub> = 2 × B × L × T × H<sub>KV</sub> × d<sub>h</sub> × b / 8 <span class="equation-unit">bytes</span></strong>
+          </div>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">实验 B</span>
+                <h3>拖动参数，观察显存变化</h3>
+              </div>
+              <span class="badge">1 GiB = 2³⁰ bytes</span>
+            </div>
+            <div class="preset-row" aria-label="选择注意力结构">
+              <button class="chip" data-heads="32">MHA · 32 KV 头</button><button class="chip active" data-heads="8">GQA · 8 KV 头</button
+              ><button class="chip" data-heads="1">MQA · 1 KV 头</button>
+            </div>
+            <div class="calculator-grid">
+              <div class="control-grid">
+                <label>并发序列 B<input id="mem-batch" type="number" min="1" max="4096" value="1" /></label>
+                <label>层数 L<input id="mem-layers" type="number" min="1" max="256" value="32" /></label>
+                <label>KV 头数 Hkv<input id="mem-heads" type="number" min="1" max="128" value="8" /></label>
+                <label>每头维度 dh<input id="mem-dim" type="number" min="1" max="512" value="128" /></label>
+                <label
+                  >缓存位数 b<select id="mem-bits">
+                    <option value="16">16 bit · FP16/BF16</option>
+                    <option value="8">8 bit · 理想载荷</option>
+                    <option value="4">4 bit · 理想载荷</option>
+                    <option value="2">2 bit · 理想载荷</option>
+                  </select></label
+                >
+                <label
+                  >额外开销估计<input id="mem-overhead" type="number" min="0" max="100" value="0" /><span class="input-help"
+                    >百分比，仅为你指定的假设</span
+                  ></label
+                >
+                <label class="wide"
+                  >缓存长度 T <output id="mem-length-label">8,192</output
+                  ><input id="mem-length" type="range" min="512" max="131072" step="512" value="8192"
+                /></label>
+              </div>
+              <div class="memory-result" aria-live="polite">
+                <span>KV 总容量估算</span><strong id="mem-total">1.00 <small>GiB</small></strong>
+                <div class="memory-bar"><span>K</span><span>V</span></div>
+                <p id="mem-breakdown"></p>
+                <p id="mem-per-token"></p>
+              </div>
+            </div>
+            <div id="memory-chart" class="chart" role="img" aria-label="缓存容量随上下文长度线性增长"></div>
+            <p class="lab-note">
+              计算器不包含模型权重、激活、工作区、CUDA graph、通信 buffer 或真实 allocator 浪费。低比特方案还可能保留
+              scale、zero-point、离群值和高精度窗口。多 GPU 部署要看实际 KV 分片或复制方式，不能总是直接除以 GPU 数。
+            </p>
+          </div>
+          <p>
+            MHA、GQA、MQA 改变的是 H<sub>KV</sub>。量化改变的是 b。淘汰改变的是实际保留的
+            T。分页主要减少空闲浪费，前缀共享减少重复物理副本。它们可以组合，但需要兼容的模型结构和内核。<strong
+              >把已训练 MHA 的头数改成 1，并不是一个等价的推理开关。</strong
+            ><a class="cite" href="#ref-P03">[P03]</a>
+          </p>
+        </section>
+
+        <section id="systems" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / SERVING SYSTEMS</p>
+              <h2>缓存之外，还有内存管理</h2>
+            </div>
+          </div>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>技术</th>
+                  <th>主要改变什么</th>
+                  <th>保留全部历史信息？</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>KV Cache</td>
+                  <td>跨解码步复用历史计算</td>
+                  <td>标准缓存可以</td>
+                </tr>
+                <tr>
+                  <td>FlashAttention</td>
+                  <td>分块计算，减少 attention 中间矩阵的 HBM 读写</td>
+                  <td>数学上是 exact attention</td>
+                </tr>
+                <tr>
+                  <td>PagedAttention</td>
+                  <td>KV 的物理分配、寻址和共享</td>
+                  <td>分页本身可以</td>
+                </tr>
+                <tr>
+                  <td>量化 / 淘汰</td>
+                  <td>数值精度 / 保留的 token 集合</td>
+                  <td>一般引入近似或信息损失</td>
+                </tr>
+                <tr>
+                  <td>Offloading</td>
+                  <td>KV 所在设备及迁移时间</td>
+                  <td>完整搬运可以，需承担传输开销</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            FlashAttention 解决计算过程中的 IO，PagedAttention 解决持久缓存的分配问题。两者均不意味着历史 K/V
+            消失。连续批处理还需要把不同长度、不同进度的请求合并执行。<a class="cite" href="#ref-P04">[P04]</a>
+            <a class="cite" href="#ref-P05">[P05]</a> <a class="cite" href="#ref-W08">[W08]</a>
+          </p>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">实验 C</span>
+                <h3>固定预留，还是按块分配？</h3>
+              </div>
+              <span class="badge">4 条请求 · 简化 allocator</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >块大小<select id="page-size">
+                  <option value="2">2 tokens</option>
+                  <option value="4" selected>4 tokens</option>
+                  <option value="8">8 tokens</option>
+                </select></label
+              ><button id="page-grow" class="button secondary">所有请求追加 1 token</button
+              ><button id="page-release" class="button secondary" aria-pressed="false">释放请求 B</button
+              ><button id="page-reset" class="text-button">重置</button>
+            </div>
+            <div class="two-column">
+              <div>
+                <h4>每个请求预留 24 个位置</h4>
+                <div id="contiguous-view" class="allocation-view"></div>
+              </div>
+              <div>
+                <h4>按需申请物理块</h4>
+                <div id="paged-view" class="allocation-view"></div>
+              </div>
+            </div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>实际有效 token</span><strong id="page-used"></strong></div>
+              <div><span>预留方式的空闲位置</span><strong id="page-contiguous-waste"></strong></div>
+              <div><span>分页方式的块内空闲位置</span><strong id="page-waste"></strong></div>
+            </div>
+            <p class="lab-note">
+              浅色位置表示已经分配但未使用。这个实验隔离了尾部空间浪费，不模拟完整 GPU 内存池、外部碎片、写时复制或调度成本。真实 PagedAttention
+              允许一个请求的逻辑块指向非连续物理块。
+            </p>
+          </div>
+        </section>
+
+        <section id="quantization" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">05</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / QUANTIZATION</p>
+              <h2>保留 token，减少数值的位数</h2>
+            </div>
+          </div>
+          <p>
+            权重量化压缩 W，KV 量化压缩随输入和生成变化的 K/V。它们是两个不同对象。最简单的均匀仿射量化，把一个数值范围映射到 2<sup>b</sup>
+            个离散刻度，计算 attention 时再恢复近似值。
+          </p>
+          <div class="equation compact">
+            <span>s = (x<sub>max</sub> − x<sub>min</sub>) / (2<sup>b</sup> − 1)</span
+            ><strong>q = round((x − x<sub>min</sub>) / s)　　x̂ = x<sub>min</sub> + sq</strong>
+          </div>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag purple">实验 D</span>
+                <h3>离群值与量化粒度</h3>
+              </div>
+              <span class="badge">合成 8 × 8 Key 矩阵</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >位数<select id="quant-bits">
+                  <option value="2">2 bit</option>
+                  <option value="4" selected>4 bit</option>
+                  <option value="8">8 bit</option>
+                </select></label
+              ><label
+                >共享 scale 的方式<select id="quant-axis">
+                  <option value="channel">Per-channel · 每列</option>
+                  <option value="token">Per-token · 每行</option>
+                  <option value="tensor">Per-tensor · 整张矩阵</option>
+                </select></label
+              ><label class="inline-check"><input type="checkbox" id="quant-outlier" checked /> 第一列存在持续离群值</label>
+            </div>
+            <div class="heatmap-pair">
+              <div>
+                <h4>原始 K <span>行 = token，列 = channel</span></h4>
+                <div id="quant-original" class="heatmap"></div>
+              </div>
+              <div>
+                <h4>重建 K̂ <span>悬停查看数值和误差</span></h4>
+                <div id="quant-reconstructed" class="heatmap"></div>
+              </div>
+            </div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>元素均方误差 MSE</span><strong id="quant-mse"></strong></div>
+              <div><span>固定 Query 下的输出相对误差</span><strong id="quant-attn-error"></strong></div>
+              <div><span>理想载荷 / FP16</span><strong id="quant-ratio"></strong></div>
+            </div>
+            <p class="lab-note">
+              这里只量化 K，V 和 Query 固定。合成数据刻意让某一通道持续偏大，帮助观察共享尺度的影响。输出误差由实际 softmax attention
+              计算，不是模型准确率，MSE 也不能代替任务质量。颜色使用同一个数值范围，数字支持键盘聚焦。
+            </p>
+          </div>
+          <p>
+            KIVI 的关键发现是 K 与 V 的离群值结构不同，因此分别采用按通道与按 token 的粒度，并保留近期高精度部分以适配流式更新。MiKV 将重要 token
+            与低重要性 token 分配到不同精度。KVQuant、ChanMix 进一步研究表示、离群值和通道敏感性。<a class="cite" href="#ref-P06">[P06]</a>
+            <a class="cite" href="#ref-P07">[P07]</a> <a class="cite" href="#ref-P08">[P08]</a> <a class="cite" href="#ref-P09">[P09]</a>
+          </p>
+          <details>
+            <summary>为什么更少 bits 不一定更快？</summary>
+            <div class="detail-body">
+              <p>
+                节省 HBM 带宽可能有利，但量化、反量化、额外元数据、非整齐的混合精度分组和 CPU/GPU 传输也有成本。需要同时比较 KV 实际字节数、首 token
+                延迟（TTFT）、每 token 延迟（TPOT）、吞吐量及任务质量，并保持模型、请求长度和 batch 条件可比。
+              </p>
+              <p>量化只保存近似值。单独把一个 INT4 数值转换成 FP16 容器，不会恢复已经丢失的信息。想恢复更高精度，需要额外副本、残差或重计算。</p>
+            </div>
+          </details>
+        </section>
+
+        <section id="dynamickv" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">06</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / DYNAMIC PRECISION</p>
+              <h2>DynamicKV：精度可以回来</h2>
+            </div>
+          </div>
+          <div class="paper-banner">
+            <span class="badge purple">ICLR 2027 · Under review</span>
+            <p>Predictive and Reversible KV-Cache Precision Allocation for Agentic LLM Inference</p>
+            <a href="#ref-P11">原文与阅读问题 [P11]</a>
+          </div>
+          <p>
+            <strong>是的，DynamicKV 属于 KV Cache 量化与动态混合精度管理。</strong>它关心长链推理和 agent
+            任务中的“再次需要”：一段历史刚才不重要，后面可能又重要。它既预测接下来是否用到，也预测降精度是否容易造成损害。
+          </p>
+          <ol class="method-steps">
+            <li><b>划分 region</b><span>按事件与存储块组织历史 KV，决策发生在事件边界或检查点。</span></li>
+            <li>
+              <b>预测两个信号</b
+              ><span>π 表示下一阶段显著 attention 的预测分数，d 表示降到低精度后损害超过阈值的预测分数。d 不是实测任务准确率损失。</span>
+            </li>
+            <li>
+              <b>按预算分配</b
+              ><span>采用 s = πd 的排序替代指标，考虑实际增加的字节成本 Δc，以 ρ = s / Δc 排序。乘积不等于经过证明的联合概率或最优收益。</span>
+            </li>
+            <li>
+              <b>保留恢复所需信息</b
+              ><span>GPU 保留低比特基础表示，主机保留残差。重要区域加载残差，恢复近似高精度表示。较高精度不等于无损 BF16。</span>
+            </li>
+          </ol>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag purple">实验 E</span>
+                <h3>历史区域的重要性会回来</h3>
+              </div>
+              <span class="badge">教学模拟 · 不运行论文预测器</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >可升级的区域数<select id="dynamic-budget">
+                  <option value="1">1 / 6</option>
+                  <option value="2" selected>2 / 6</option>
+                  <option value="3">3 / 6</option>
+                  <option value="6">6 / 6</option>
+                </select></label
+              ><label
+                >排序信号<select id="dynamic-policy">
+                  <option value="joint">π × d · 联合排序</option>
+                  <option value="demand">π · 只看需求</option>
+                  <option value="risk">d · 只看风险</option>
+                </select></label
+              ><button id="dynamic-next" class="button primary">进入下一阶段</button>
+            </div>
+            <label class="range-label" for="dynamic-step">Agent 阶段 <output id="dynamic-phase"></output></label
+            ><input id="dynamic-step" type="range" min="0" max="4" value="0" />
+            <div id="dynamic-regions" class="dynamic-regions"></div>
+            <div class="dynamic-storage">
+              <div>
+                <span class="strip-label">GPU</span>
+                <h4>所有区域的低比特基础表示 + 选中区域的残差</h4>
+                <div id="dynamic-gpu" class="storage-row"></div>
+              </div>
+              <div>
+                <span class="strip-label purple">HOST MEMORY</span>
+                <h4>可恢复残差持续保留</h4>
+                <div id="dynamic-host" class="storage-row"></div>
+              </div>
+            </div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>模拟 GPU 载荷 / 全 FP16</span><strong id="dynamic-memory"></strong></div>
+              <div><span>模拟主机残差 / 全 FP16</span><strong id="dynamic-host-memory"></strong></div>
+              <div><span>相对前一阶段的升级 / 降级</span><strong id="dynamic-transfers"></strong></div>
+            </div>
+            <p id="dynamic-explanation" class="lab-note"></p>
+            <details>
+              <summary>这个模拟做了哪些简化？</summary>
+              <div class="detail-body">
+                <p>
+                  6 个等长区域提前存在，π、d 是人为设置的教学数据，不是训练出来的预测器，也不是论文实验记录。各区域升级字节数相同，故按 πd
+                  排序等价于按 πd/Δc 排序。
+                </p>
+                <p>
+                  假设基础表示为 4 bit，残差额外占 4 bit，每个主机区域均保留该残差。忽略
+                  scale、zero-point、块对齐、近期窗口和传输调度。实际论文使用真实增量字节数，并将主机容量和传输成本独立计入系统开销。上面的百分比是模拟的容量比例，不能用作论文性能数字。
+                </p>
+              </div>
+            </details>
+          </div>
+          <h3>读原文时，重点检查这四件事</h3>
+          <div class="question-grid">
+            <article>
+              <h4>预测是否偷看未来？</h4>
+              <p>论文用离线后续区间构造标签，在线只使用过去已完成区间的特征。需要区分训练监督与在线输入。</p>
+            </article>
+            <article>
+              <h4>“可恢复”恢复到哪里？</h4>
+              <p>对照基础表示、残差构造和近似高比特表示。把位宽变大本身不能还原丢失内容。</p>
+            </article>
+            <article>
+              <h4>省 GPU 后花了什么？</h4>
+              <p>检查主机残差容量、PCIe 传输、预测器和 attention 统计开销，以及真实吞吐。</p>
+            </article>
+            <article>
+              <h4>比较是否公平？</h4>
+              <p>看实际 KV 字节预算和 batch。论文的低比特基线也可能比 DynamicKV 更快，不宜把质量提升直接写成全面加速。</p>
+            </article>
+          </div>
+          <p>
+            建议按 <a href="#ref-P06">KIVI</a>、<a href="#ref-P07">MiKV</a>、<a href="#ref-P10">PM-KVQ</a>、<a href="#ref-P11">DynamicKV</a>
+            的顺序读，再用 <a href="#ref-P12">QEvict</a>、<a href="#ref-P19">ThinKV</a> 和
+            <a href="#ref-P20">LookaheadKV</a> 检查“预测”“可恢复”“混合策略”分别解决的问题。详细依据见 DynamicKV §4、§5 和附录，稿件仍处于评审阶段。
+          </p>
+        </section>
+
+        <section id="reuse" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">07</span>
+            <div>
+              <p class="eyebrow">EXPERIMENT / PREFIX REUSE</p>
+              <h2>相同文字，不一定是相同缓存</h2>
+            </div>
+          </div>
+          <p>
+            一个 token 的 K/V 包含它之前的上下文影响。两个请求共享完全相同的前缀时，可以复用兼容的前缀状态。若中途改了一个
+            token，后面即使文字相同，其隐藏表示一般也会改变。
+          </p>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">实验 F</span>
+                <h3>寻找最长公共前缀</h3>
+              </div>
+              <span class="badge">空格分词示意 · 非模型 tokenizer</span>
+            </div>
+            <div class="prefix-inputs">
+              <label>请求 A<input id="prefix-a" type="text" value="You are a helpful assistant . Explain KV cache" maxlength="400" /></label
+              ><label>请求 B<input id="prefix-b" type="text" value="You are a helpful assistant . Explain quantization" maxlength="400" /></label>
+            </div>
+            <div id="prefix-view" class="prefix-view"></div>
+            <p id="prefix-result" class="lab-note" aria-live="polite"></p>
+          </div>
+          <p>
+            SGLang 的 RadixAttention 管理可共享的前缀结构。HeMeR 将具身智能体的结构化记忆关联到 KV 区间，进一步处理内容改动和 adapter
+            切换。任意非前缀片段复用需要额外条件或近似处理，不能从“文本片段没变”推导“所有层的 KV 完全相同”。<a class="cite" href="#ref-P21">[P21]</a>
+            <a class="cite" href="#ref-P22">[P22]</a>
+          </p>
+          <details>
+            <summary>前缀匹配之外，还要匹配什么？</summary>
+            <div class="detail-body">
+              <p>
+                至少需要考虑模型权重版本、adapter、位置编码配置、token IDs、attention
+                mask，以及多模态输入等上下文身份。实际系统可能只复用完整块。不同租户还可能通过缓存隔离策略限制共享。RoPE
+                的纯位置变换可以做位置校正，但不能自动撤销上文变化带来的隐藏状态变化。<a href="#ref-W07">[W07]</a>
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="library" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">08</span>
+            <div>
+              <p class="eyebrow">THE READING LIBRARY</p>
+              <h2>带着问题读论文</h2>
+            </div>
+          </div>
+          <p>
+            22 篇论文按问题分类，保留会议与年份。P 表示论文，W 表示网页资料。“DynamicKV
+            引用”对应本次下载稿件的参考文献。每条都有阅读问题、原文入口和本地归档路径。
+          </p>
+          <div class="reading-path">
+            <b>第一轮 · 建立主线</b><span>P01 → P02 → P03 → P05 → P06 → P07 → P10 → P11</span>
+            <p>第二轮按兴趣选读淘汰、分页系统或跨请求复用。不要急着用某个 benchmark 的单一数字给所有方法排名。</p>
+          </div>
+          <div class="library-controls">
+            <label class="search-label"
+              ><span>搜索论文、年份或关键词</span><input type="search" id="library-search" placeholder="试试 KIVI、2026、复用…" /></label
+            ><label
+              >资料类型<select id="library-kind">
+                <option value="all">论文与网页</option>
+                <option value="paper">只看论文</option>
+                <option value="web">只看网页教程</option>
+              </select></label
+            ><label class="inline-check"><input type="checkbox" id="library-cited" />只看 DynamicKV 引用</label>
+          </div>
+          <div id="library-filters" class="filter-row" aria-label="按方向筛选"></div>
+          <div class="library-status"><span id="library-count" aria-live="polite"></span><span id="read-count"></span></div>
+          <div id="resource-list" class="resource-list"></div>
+          <p class="micro">
+            勾选阅读状态仅保存在当前浏览器。网页原始快照仅保存在本地资料库，公共页面提供原站链接与原创导读。论文状态截至 2026-12-07，arXiv
+            年份不等于正式发表年份。
+          </p>
+        </section>
+
+        <section id="practice" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">09</span>
+            <div>
+              <p class="eyebrow">BUILD YOUR OWN INTUITION</p>
+              <h2>用一个最小实验验证理解</h2>
+            </div>
+          </div>
+          <p>
+            先验证正确性，再测速度。下面的最小实现只用 Python 标准库，构造两层单头因果
+            attention，同时运行完整前缀与增量缓存两条路径。它检查输出一致性，也验证改动前缀后旧缓存为何失效。
+          </p>
+          <div class="code-header"><span>terminal</span><a href="kv_cache_reference.py" download>下载完整 Python 示例</a></div>
+          <pre><code>python kv_cache_reference.py
+# Cached vs full-prefix max error: ... (应接近浮点舍入误差)
+# Changed prefix invalidates stale cache: PASS
+# Memory example: 1.000 GiB</code></pre>
+          <div class="exercise-list">
+            <details>
+              <summary>练习 1 · 32 层、8 KV 头、128 维、8192 tokens、FP16，B=1，缓存多大？</summary>
+              <div class="detail-body">
+                <p>2 × 1 × 32 × 8192 × 8 × 128 × 2 bytes = 1,073,741,824 bytes，即 1 GiB。B=8 时是 8 GiB。不包括权重与其他开销。</p>
+              </div>
+            </details>
+            <details>
+              <summary>练习 2 · 如果把 4-bit 数据装进 FP16 数组，恢复精度了吗？</summary>
+              <div class="detail-body">
+                <p>没有。容器变大不会恢复量化时丢失的信息。需要保存残差、高精度副本，或从原始输入重新计算。这也是 DynamicKV 主机残差的意义。</p>
+              </div>
+            </details>
+            <details>
+              <summary>练习 3 · 开启 FlashAttention 后，KV Cache 可以关掉吗？</summary>
+              <div class="detail-body">
+                <p>二者负责不同问题。你可以关缓存并重算前缀，但 FlashAttention 本身不会提供跨步的历史 KV 状态。计算内核更高效不等于重复计算消失。</p>
+              </div>
+            </details>
+            <details>
+              <summary>练习 4 · StreamingLLM 能一直生成，是否能回答很久以前的任意细节？</summary>
+              <div class="detail-body">
+                <p>不能据此保证。持续流式生成不代表保存了全部历史。被淘汰内容需要其他记忆、检索或重计算机制才可能再次直接访问。</p>
+              </div>
+            </details>
+          </div>
+          <h3>下一步的实验记录应该包含什么</h3>
+          <p>
+            固定模型与精度，记录 prompt 长度、生成长度、batch、KV
+            实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀。只比较一个“压缩倍数”通常不足以说明系统收益。
+          </p>
+          <div class="closing">
+            <span class="brand-mark" aria-hidden="true">K<span>/</span>V</span>
+            <div>
+              <h3>理解缓存，连接模型与系统。</h3>
+              <p>下一次读 KV 论文时，先问它改变了哪个状态、节省了什么，又付出了什么。</p>
+            </div>
+          </div>
+        </section>
+        <footer class="footer">
+          <span>© Zhuoli Ouyang · KV Cache Lab</span
+          ><a href="https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/tutorials/kv-cache">页面源码</a
+          ><a href="#hero-title">返回顶部</a>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
