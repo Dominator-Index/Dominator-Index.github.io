@@ -1,0 +1,156 @@
+.pf-stages {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 22px 0 30px;
+}
+.pf-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+.pf-stage span {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+.pf-stage.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.pf-two {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 32px;
+  margin-bottom: 26px;
+}
+.pf-two > div {
+  min-width: 0;
+}
+.pf-two .attention-grid {
+  max-width: 280px;
+}
+.pf-two .token-stream {
+  min-height: 40px;
+}
+.pf-logits {
+  padding: 13px 15px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+  margin-top: 20px;
+}
+.pf-cache {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 24px;
+}
+.pf-cache-row {
+  display: grid;
+  grid-template-columns: 24px repeat(var(--cache-columns), minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+.pf-cache-row b {
+  font-size: 12px;
+  color: var(--accent);
+}
+.pf-cache-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 32px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pf-cache-cell.filled {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pf-latency {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 22px 0;
+}
+.pf-latency span {
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.pf-latency span:nth-child(3) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pf-chunks {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 25px 0;
+}
+.pf-chunk {
+  flex: 1 1 100px;
+  padding: 14px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.pf-chunk b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-chunk > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-family: monospace;
+}
+.pf-chunk.complete {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  border-style: solid;
+  color: var(--accent);
+}
+@media (max-width: 700px) {
+  .pf-two {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .pf-stages {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .pf-stage {
+    padding: 10px;
+  }
+  .pf-cache-cell {
+    font-size: 10px;
+  }
+  .pf-latency span {
+    flex: 1 1 110px;
+  }
+}
+@media print {
+  .pf-stages,
+  .pf-two,
+  .pf-cache,
+  .pf-chunks {
+    break-inside: avoid;
+  }
+}

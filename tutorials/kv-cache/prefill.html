@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN" data-title-zh="Prefill 专题 · KV Cache Lab" data-title-en="Prefill explained · KV Cache Lab">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Prefill 中英文专题：从 prompt、因果注意力和 KV Cache 到第一个输出 token，含分步演示、分块 prefill 与参考文献。"
+    />
+    <title>Prefill 专题 · KV Cache Lab</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="prefill.css" />
+    <script defer src="resources.js"></script>
+    <script defer src="translations.js"></script>
+    <script defer src="prefill-translations.js"></script>
+    <script defer src="i18n.js"></script>
+    <script defer src="prefill.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="index.html"
+        ><span class="brand-mark" aria-hidden="true">K<span>/</span>V</span
+        ><span><strong>KV Cache Lab</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <div class="language-switch" role="group" aria-label="Language / 语言" data-language-control>
+          <button type="button" data-language="zh" lang="zh-CN" aria-label="切换为中文" aria-pressed="true" class="active">中文</button>
+          <button type="button" data-language="en" lang="en" aria-label="Switch to English" aria-pressed="false">EN</button>
+        </div>
+        <a href="../../tutorials/">所有教程</a><button id="theme-button" class="text-button" aria-label="切换深浅主题">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">PREFILL <span>01—06</span></div>
+        <nav id="chapter-nav">
+          <a href="#flow"><span>01</span>从输入到首个 token</a><a href="#parallel"><span>02</span>Prefill 怎样计算</a
+          ><a href="#compare"><span>03</span>Prefill 与 Decode</a><a href="#cost"><span>04</span>时间与显存</a
+          ><a href="#chunks"><span>05</span>分块与前缀复用</a><a href="#sources"><span>06</span>参考文献</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+        <p class="sidebar-note">先看一次请求的顺序，再看张量和系统开销。</p>
+        <a class="source-link" href="index.html">返回 KV Cache 主教程</a>
+      </aside>
+      <main id="main">
+        <section class="hero" id="prefill-intro">
+          <div class="eyebrow">02A / KV CACHE DEEP DIVE</div>
+          <h1 id="hero-title">Prefill：从输入到第一个 token</h1>
+          <p class="hero-deck">
+            Prefill（预填充）处理输入 prompt，为每一层建立 KV Cache，并计算用于选择第一个输出 token 的分数。下面从一次请求的时间顺序，把这个过程展开。
+          </p>
+          <div class="hero-meta"><span>中文 / English</span><span>专题 02A · 更新于 2026.12.07</span></div>
+          <div class="hero-bottom">
+            <a class="button primary" href="#flow">运行分步演示</a><a class="button secondary" href="index.html#decoding">返回 KV Cache 主教程</a>
+          </div>
+        </section>
+        <section id="flow" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <div>
+              <p class="eyebrow">THE REQUEST LIFECYCLE</p>
+              <h2>从输入到首个 token</h2>
+            </div>
+          </div>
+          <p>
+            假设 prompt 已被分成 P 个 token，记作 x₁…xₚ。模型先处理这些已知输入，再根据最后一个位置的输出，选择第一个新 token
+            y₁。这里讨论采用标准因果注意力的自回归 decoder。
+          </p>
+          <ol class="method-steps">
+            <li>
+              <b>输入准备</b
+              ><span>套用对话模板，完成分词，得到 token IDs、位置和 attention mask。system message、历史对话和本轮问题都可能包含在 prompt 中。</span>
+            </li>
+            <li>
+              <b>Prefill</b
+              ><span>将 prompt 送入模型。经过每个 Transformer 层时，计算各位置的 Q/K/V，执行因果 attention 和 FFN，并保存该层的 K/V。</span>
+            </li>
+            <li>
+              <b>选择 y₁</b
+              ><span
+                >最后一个 prompt 位置的最终隐藏状态经过输出层，得到词表上的 logits。通过采样或 argmax 选出 y₁，并将它作为第一个输出 token 返回。</span
+              >
+            </li>
+            <li>
+              <b>Decode</b
+              ><span
+                >将刚选出的 y₁ 输入模型，计算它的各层 K/V 并追加到缓存。该步的输出用于选择 y₂，之后重复这个过程。
+                <a class="cite" href="#ref-P02">[P02]</a><a class="cite" href="#ref-W01">[W01]</a></span
+              >
+            </li>
+          </ol>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">PREFILL / WALKTHROUGH</span>
+                <h3>看见输入、输出与缓存的变化</h3>
+              </div>
+              <span class="badge">符号 token · 单层缓存示意</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >Prompt 长度 P<select id="pf-length">
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                  <option value="6">6</option>
+                  <option value="8">8</option>
+                </select></label
+              ><button id="pf-prev" class="button secondary">上一步</button><button id="pf-next" class="button primary">下一步</button
+              ><button id="pf-reset" class="text-button">重置</button>
+            </div>
+            <div id="pf-stages" class="pf-stages" role="group" aria-label="请求处理阶段"></div>
+            <div class="pf-two">
+              <div>
+                <h4>输入 prompt</h4>
+                <div id="pf-prompt" class="token-stream"></div>
+                <h4>已输出的 token</h4>
+                <div id="pf-output" class="token-stream"></div>
+                <div id="pf-logits" class="pf-logits" aria-live="polite"></div>
+              </div>
+              <div>
+                <h4>最近一次 forward 的 attention</h4>
+                <div id="pf-attention" class="attention-grid" role="img"></div>
+                <p id="pf-attention-note" class="micro"></p>
+              </div>
+            </div>
+            <h4>每一层保存的缓存（此处显示一层）</h4>
+            <div id="pf-cache" class="pf-cache"></div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>本阶段新处理的位置数</span><strong id="pf-processed"></strong></div>
+              <div><span>已缓存的位置数</span><strong id="pf-cached"></strong></div>
+              <div><span>已输出的 token 数</span><strong id="pf-emitted"></strong></div>
+            </div>
+            <p id="pf-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+        </section>
+        <section id="parallel" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <div>
+              <p class="eyebrow">PARALLELISM WITH A CAUSAL MASK</p>
+              <h2>Prefill 怎样计算</h2>
+            </div>
+          </div>
+          <p>
+            Prompt 的所有 token 在计算开始前就已确定。对于某一层，所有位置的输入表示来自上一层，因此可以一起做矩阵乘法，计算 Q、K、V。因果 mask 让位置
+            i 只读取 1…i 的 Key/Value，各行可以在同一次批量计算中求值。
+          </p>
+          <p>
+            并行发生在同一层内的多个位置及 attention 头上。层与层之间按网络顺序推进。Prefill 完成时，每一层都留下自己计算的 K/V，供之后的 decode
+            使用。
+            <a class="cite" href="#ref-P01">[P01]</a><a class="cite" href="#ref-P02">[P02]</a>
+          </p>
+          <div class="equation compact">
+            <span>Q = HW<sub>Q</sub>　 K = HW<sub>K</sub>　 V = HW<sub>V</sub></span
+            ><strong>O = softmax(QKᵀ / √d<sub>h</sub> + M)V</strong>
+          </div>
+          <p>
+            对一个 attention 头，逻辑上的注意力矩阵有 P × P 个位置，其中 P(P+1)/2 个位置通过因果 mask。实际内核可以分块计算并融合
+            softmax。FlashAttention 使用这种方式降低中间结果的显存读写。
+            <a class="cite" href="#ref-P04">[P04]</a>
+          </p>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>对象</th>
+                  <th>常见逻辑形状</th>
+                  <th>含义</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Q</td>
+                  <td><code>[B, Hq, P, dh]</code></td>
+                  <td>每个输入位置都有 Query</td>
+                </tr>
+                <tr>
+                  <td>K, V</td>
+                  <td><code>[B, Hkv, P, dh]</code></td>
+                  <td>每层保存 P 个位置的状态</td>
+                </tr>
+                <tr>
+                  <td>M</td>
+                  <td><code>[P, P]</code></td>
+                  <td>按位置限制可见范围，可按需生成</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>B 为 batch，Hq/Hkv 为 Query/KV 头数，dh 为每头维度。GQA 通过分组让多个 Query 头共享同一个 KV 头。</p>
+        </section>
+        <section id="compare" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <div>
+              <p class="eyebrow">TWO PHASES OF GENERATION</p>
+              <h2>Prefill 与 Decode</h2>
+            </div>
+          </div>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>一次模型 forward</th>
+                  <th>Prefill</th>
+                  <th>Decode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>输入位置</th>
+                  <td>已知 prompt 的 P 个位置</td>
+                  <td>刚选出的一个新 token</td>
+                </tr>
+                <tr>
+                  <th>新计算的 Q/K/V</th>
+                  <td>P 个位置</td>
+                  <td>1 个位置</td>
+                </tr>
+                <tr>
+                  <th>读取的历史状态</th>
+                  <td>每个位置读取其因果前缀</td>
+                  <td>当前 Query 读取历史缓存及自身 K/V</td>
+                </tr>
+                <tr>
+                  <th>追加的缓存位置</th>
+                  <td>P</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <th>用于预测</th>
+                  <td>第一个输出 token y₁</td>
+                  <td>后续输出 token，如 y₂</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            这个表采用空缓存、完整 prompt prefill 和标准单 token decode 的设定。它也解释了两类并行性：prefill 的多个输入已知，decode
+            的下一个输入取决于当前步骤选出的 token。
+            <a class="cite" href="#ref-P02">[P02]</a>
+          </p>
+          <h3>把状态流写成伪代码</h3>
+          <p>下面用抽象函数表示数据依赖，展示 cache、logits 和下一个输入如何传递。</p>
+          <pre><code>logits, cache = forward(prompt_tokens, empty_cache)
+next_token = choose(logits_at_last_position(logits))
+emit(next_token)
+
+while continue_generation(next_token):
+    logits, cache = forward([next_token], cache)
+    next_token = choose(logits_at_last_position(logits))
+    emit(next_token)</code></pre>
+          <p>
+            例如 P=4，prefill 后缓存长度为 4。选出并返回 y₁ 时，缓存长度仍为 4。处理 y₁ 的下一次 forward 将缓存扩展到 5，并产生用于选择 y₂ 的分数。
+          </p>
+        </section>
+        <section id="cost" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <div>
+              <p class="eyebrow">LATENCY & CAPACITY</p>
+              <h2>时间与显存</h2>
+            </div>
+          </div>
+          <h3>Prefill 影响首 token 延迟</h3>
+          <p>
+            TTFT（Time to First Token）从指定的请求起点计时，到第一个输出 token
+            可用为止。测量时应明确采用客户端还是服务端时间戳。对一条串行处理路径，可以把它近似拆成下面几部分。
+            <a class="cite" href="#ref-P05">[P05]</a>
+          </p>
+          <div class="pf-latency">
+            <span>排队</span><span>输入准备</span><span>Prefill 计算</span><span>输出层与 token 选择</span><span>返回首 token</span>
+          </div>
+          <p>
+            较长 prompt 带来更多投影、FFN 和 attention 工作。大矩阵乘法也提供了较多并行任务。标准 dense attention 每头有 P(P+1)/2 个有效配对，K/V
+            缓存则随 P 线性增长。实际延迟还取决于 batch、硬件、内核和调度。
+            <a class="cite" href="#ref-P02">[P02]</a><a class="cite" href="#ref-P04">[P04]</a>
+          </p>
+          <p>
+            Decode 每步只有一个新位置。小 batch 下，模型权重和历史 K/V 的读取常成为重要成本。Prefill 与 decode
+            因而适合不同的并行组织方式，Flash-Decoding 进一步利用历史 Key/Value 长度方向的并行性。
+            <a class="cite" href="#ref-W08">[W08]</a>
+          </p>
+          <h3>Prefill 后缓存有多大？</h3>
+          <div class="equation compact">
+            <strong>M<sub>KV</sub> = 2 × B × L × P × H<sub>KV</sub> × d<sub>h</sub> × b / 8 bytes</strong>
+          </div>
+          <p>
+            以 B=1、L=32、P=4096、Hkv=8、dh=128、FP16 为例，K/V 载荷是 0.5 GiB。P 增加到 8192 时是 1
+            GiB。完整显存规划还需计入权重、激活、工作区和分配器开销。
+          </p>
+          <a href="index.html#memory">打开完整显存计算器 →</a>
+        </section>
+        <section id="chunks" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">05</span>
+            <div>
+              <p class="eyebrow">CHUNKED PREFILL & PREFIX REUSE</p>
+              <h2>分块与前缀复用</h2>
+            </div>
+          </div>
+          <p>
+            Chunked prefill 将长 prompt 划成多个块。每一块读取已完成块的 K/V，在当前块内应用带位置偏移的因果 mask，再把新 K/V 追加到缓存。处理到
+            prompt 的最后一个位置后，就可以计算用于选择 y₁ 的 logits。
+          </p>
+          <p>
+            服务端可以在块之间安排其他请求的 decode。块大小和每轮 token 预算影响首 token 延迟、输出 token 间隔以及吞吐量，需要结合工作负载调节。
+            <a class="cite" href="#ref-D01">[D01]</a>
+          </p>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">CHUNKED PREFILL</span>
+                <h3>把 12 个 prompt token 分块处理</h3>
+              </div>
+              <span class="badge">同一请求 · 每层缓存逐块增长</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >每块 token 数<select id="chunk-size">
+                  <option value="2">2</option>
+                  <option value="3" selected>3</option>
+                  <option value="4">4</option>
+                  <option value="6">6</option>
+                </select></label
+              ><button id="chunk-next" class="button primary">处理下一块</button><button id="chunk-reset" class="text-button">重置</button>
+            </div>
+            <div id="chunk-view" class="pf-chunks"></div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>已处理的块</span><strong id="chunk-count"></strong></div>
+              <div><span>已缓存的位置</span><strong id="chunk-cache"></strong></div>
+              <div><span>y₁ 的分数</span><strong id="chunk-ready"></strong></div>
+            </div>
+            <p id="chunk-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+          <h3>已有前缀缓存时会怎样？</h3>
+          <p>
+            如果请求命中兼容的前缀缓存，服务端可以复用该前缀的 K/V，并为剩余后缀执行 prefill。匹配条件包括 token IDs、模型版本、adapter、位置和 mask
+            等。生成首 token 还需要末端位置的 logits，完整前缀命中时由具体引擎处理这部分计算。
+            <a class="cite" href="#ref-W07">[W07]</a>
+          </p>
+          <details>
+            <summary>检查理解：P=8，刚返回 y₁，缓存长度是多少？</summary>
+            <div class="detail-body">
+              <p>在上面的标准流程中，缓存长度为 8。下一次 forward 将 y₁ 作为输入，缓存增长到 9。可以回到第一个实验，逐步观察这两个时刻。</p>
+            </div>
+          </details>
+        </section>
+        <section id="sources" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">06</span>
+            <div>
+              <p class="eyebrow">REFERENCES</p>
+              <h2>参考文献</h2>
+            </div>
+          </div>
+          <p>P/W 编号沿用主教程。D01 是本页补充的分块 prefill 文档。原始论文、工程文档和教学演示分别对应架构、实现细节和概念理解。</p>
+          <div id="prefill-references" class="resource-list"></div>
+          <p><a href="references.bib" download>下载主教程 P/W 文献的 BibTeX</a></p>
+        </section>
+        <footer class="footer">
+          <span>© Zhuoli Ouyang · KV Cache Lab</span><a href="index.html">返回 KV Cache 主教程</a><a href="#hero-title">返回顶部</a>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

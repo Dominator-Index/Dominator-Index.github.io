@@ -71,15 +71,21 @@ assert.equal([...bib.matchAll(/^@/gm)].length, 33);
 assert(bib.includes("@unpublished{KVLabP11,"), "DynamicKV must not be represented as an accepted conference paper");
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "translations.js"), "utf8"), context);
 assert(Object.values(context.window.KV_TRANSLATIONS).every((value) => typeof value === "string" && value.trim()));
-const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]);
-assert.equal(new Set(ids).size, ids.length, "Duplicate HTML IDs");
-for (const [, id] of html.matchAll(/href="#ref-([PW]\d{2})"/g))
-  assert(
-    resources.some((r) => r.id === id),
-    "Missing citation " + id
-  );
-for (const [, href] of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
-  if (!/^https?:\/\//.test(href) && !href.endsWith("/")) assert(fs.existsSync(path.resolve(__dirname, href)), "Missing asset " + href);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "prefill-translations.js"), "utf8"), context);
+assert(Object.values(context.window.KV_TRANSLATIONS).every((value) => typeof value === "string" && value.trim()));
+for (const filename of ["index.html", "prefill.html"]) {
+  const html = fs.readFileSync(path.join(__dirname, filename), "utf8");
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(new Set(ids).size, ids.length, "Duplicate HTML IDs in " + filename);
+  for (const [, id] of html.matchAll(/href="#ref-([PW]\d{2})"/g))
+    assert(
+      resources.some((r) => r.id === id),
+      "Missing citation " + id
+    );
+  for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^https?:\/\//.test(href)) continue;
+    const target = href.split(/[?#]/)[0];
+    if (target && !target.endsWith("/")) assert(fs.existsSync(path.resolve(__dirname, target)), "Missing asset " + target);
+  }
 }
 console.log("PASS: memory units, causal work counts, paging, quantization, reversible allocation, references and local assets.");

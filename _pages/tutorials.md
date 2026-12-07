@@ -18,3 +18,9 @@ A Chinese/English guide from causal attention to DynamicKV, with a language swit
 [中文]({{ '/tutorials/kv-cache/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/kv-cache/?lang=en' | relative_url }})
 
 [Paper archive and reading notes](https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial)
+
+### 02A · Prefill: from prompt to the first token
+
+[**Open the prefill deep dive**]({{ '/tutorials/kv-cache/prefill.html' | relative_url }})
+
+Follow a request through prompt processing, KV cache construction, first-token selection, and decoding. Two interactive walkthroughs show the cache state at each step and how chunked prefill works. Available in Chinese and English, with numbered references.

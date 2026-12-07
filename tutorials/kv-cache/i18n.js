@@ -51,7 +51,8 @@
       button.setAttribute("aria-pressed", String(selected));
       button.classList.toggle("active", selected);
     });
-    document.title = (language === "en" ? "KV Cache Lab · Interactive tutorial" : "KV Cache Lab · 交互式教程") + " · Zhuoli Ouyang";
+    const pageTitle = language === "en" ? document.documentElement.dataset.titleEn : document.documentElement.dataset.titleZh;
+    document.title = (pageTitle || (language === "en" ? "KV Cache Lab · Interactive tutorial" : "KV Cache Lab · 交互式教程")) + " · Zhuoli Ouyang";
     try {
       localStorage.setItem("kv-lab-language", language);
     } catch {

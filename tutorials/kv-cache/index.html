@@ -173,6 +173,10 @@
             Prefill 一次处理 prompt 的多个位置并建立缓存。最后一个 prompt 位置的输出用来预测第一个新 token。下一次 decode 再把这个新 token
             输入模型，计算它的 K/V 并追加。<strong>每步仍然要读取历史 K/V</strong>，缓存省下的是重复计算。<a class="cite" href="#ref-P02">[P02]</a>
           </p>
+          <div class="callout">
+            <a href="prefill.html">专题 02A · 什么是 Prefill？从输入到第一个 token →</a>
+            <p>单独查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。</p>
+          </div>
           <div class="lab" id="decode-lab">
             <div class="lab-top">
               <div>

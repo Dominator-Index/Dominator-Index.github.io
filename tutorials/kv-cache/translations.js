@@ -316,4 +316,7 @@ window.KV_TRANSLATIONS = {
     "StreamingLLM retains attention sinks and a recent window. Direct access to evicted content requires an additional memory, retrieval, or recomputation mechanism.",
   "固定模型与精度，记录 prompt 长度、生成长度、batch、KV 实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀，结合这些指标评估系统收益。":
     "Fix the model and precision. Record prompt length, generated length, batch size, actual KV bytes, host memory, TTFT, TPOT, throughput, and task quality. For quantization and eviction, also record budgets, policies, kernel versions, and prefix reuse. Evaluate system benefits using these measures together.",
+  "专题 02A · 什么是 Prefill？从输入到第一个 token →": "Deep dive 02A · What is prefill? From prompt to first token →",
+  "单独查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。":
+    "Explore how prefill computes, how it hands off to decode, and an interactive chunked-prefill walkthrough.",
 };

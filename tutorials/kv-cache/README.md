@@ -21,6 +21,12 @@ The tutorial's JavaScript is excluded from the legacy Jekyll Uglifier pass in `_
 - `kv_cache_reference.py`: two-layer causal attention and cache-invalidation experiment
 - `validate.cjs`: numerical, data and local-asset checks
 
+## Prefill deep dive
+
+`prefill.html` is standalone chapter 02A, linked from the decoding chapter and the Tutorials landing page. It explains prompt processing, causal parallelism, the handoff from prefill to decode, TTFT and memory costs, chunked prefill, and prefix-cache reuse. The first walkthrough tracks processed positions, cached positions, and returned tokens separately. The second processes a 12-token prompt in configurable chunks.
+
+`prefill.js`, `prefill.css`, and `prefill-translations.js` supply the two demonstrations and bilingual text. The page shares the main tutorial's styles, language/theme preferences, and reference metadata. D01 links to the additional vLLM chunked-prefill documentation, with an access date. The P/W bibliography download covers the shared main library.
+
 ## Validation
 
 ```bash
