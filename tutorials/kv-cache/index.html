@@ -3,13 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="从因果注意力到 DynamicKV：带逐步解码、显存计算、分页、量化与缓存复用实验的中文 KV Cache 教程。" />
+    <meta name="description" content="从因果注意力到 DynamicKV：带逐步解码、显存计算、分页、量化与缓存复用实验的中英文 KV Cache 教程。" />
     <meta name="color-scheme" content="light dark" />
     <title>KV Cache Lab · Zhuoli Ouyang</title>
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <script defer src="compute.js"></script>
     <script defer src="resources.js"></script>
+    <script defer src="translations.js"></script>
+    <script defer src="i18n.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -20,10 +22,15 @@
         ><span><strong>KV Cache Lab</strong><small>Zhuoli Ouyang · Research notes</small></span></a
       >
       <div class="top-actions">
+        <div class="language-switch" role="group" aria-label="Language / 语言" data-language-control>
+          <button type="button" data-language="zh" lang="zh-CN" aria-label="切换为中文" aria-pressed="true" class="active">中文</button>
+          <button type="button" data-language="en" lang="en" aria-label="Switch to English" aria-pressed="false">EN</button>
+        </div>
         <a href="../../tutorials/">所有教程</a><button id="theme-button" class="text-button" aria-label="切换深浅主题">深色模式</button
         ><button id="print-button" class="text-button">打印 / PDF</button>
       </div>
     </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
     <div class="shell">
       <aside class="sidebar" aria-label="教程目录">
         <div class="sidebar-label">学习路线 <span>01—09</span></div>
@@ -52,7 +59,7 @@
           <p class="hero-deck">
             从一行 attention 到长上下文推理。用可以拖动、比较和逐步运行的实验，理解缓存为何有效、代价在哪里，以及最新论文在改变什么。
           </p>
-          <div class="hero-meta"><span>中文讲解 · English terminology</span><span>更新于 2026.12.07</span></div>
+          <div class="hero-meta"><span>中文 / English · 可切换阅读</span><span>更新于 2026.12.07</span></div>
           <div class="hero-bottom">
             <a class="button primary" href="#decoding">开始第一个实验</a><a class="button secondary" href="#library">查看阅读清单</a
             ><span class="hero-count">9 章 <i>·</i> 6 个实验 <i>·</i> 22 篇论文</span>
@@ -640,6 +647,13 @@
           <div class="reading-path">
             <b>第一轮 · 建立主线</b><span>P01 → P02 → P03 → P05 → P06 → P07 → P10 → P11</span>
             <p>第二轮按兴趣选读淘汰、分页系统或跨请求复用。不要急着用某个 benchmark 的单一数字给所有方法排名。</p>
+          </div>
+          <div class="reference-tools" id="references">
+            <h3>参考文献 / References</h3>
+            <p>正文的 [Pxx]、[Wxx] 编号对应下方条目。作者和题名保留原文，年份与评审状态分开记录。网页注明访问日期，动态文档注明版本范围。</p>
+            <div class="resource-links">
+              <a href="references.bib" download>下载 BibTeX · 33 条</a><a href="references.md" download>下载完整参考文献</a>
+            </div>
           </div>
           <div class="library-controls">
             <label class="search-label"

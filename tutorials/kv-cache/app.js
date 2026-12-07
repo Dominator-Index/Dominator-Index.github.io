@@ -1,7 +1,8 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id),
-    K = window.KVLab;
+    K = window.KVLab,
+    t = window.KVI18n.t;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const num = (n) => n.toLocaleString("en-US");
   const pct = (n) => (n * 100).toFixed(1) + "%";
@@ -21,7 +22,7 @@
   };
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    $("theme-button").textContent = theme === "dark" ? "浅色模式" : "深色模式";
+    $("theme-button").textContent = theme === "dark" ? t("浅色模式", "Light mode") : t("深色模式", "Dark mode");
   }
   setTheme(getSaved("kv-lab-theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   $("theme-button").addEventListener("click", () => {
@@ -40,20 +41,24 @@
   function stopDecode() {
     clearInterval(timer);
     timer = null;
-    $("decode-play").textContent = "自动播放";
+    $("decode-play").textContent = t("自动播放", "Play");
     $("decode-play").setAttribute("aria-pressed", "false");
   }
   function renderDecode() {
     const step = Number($("decode-step").value),
       cached = $("decode-cache").checked,
       s = K.decodeStats(step, cached);
-    $("decode-step-label").textContent = step === 0 ? "Prefill · 4 个 prompt tokens" : "Decode " + step + " · 当前长度 " + s.length;
+    $("decode-step-label").textContent =
+      step === 0
+        ? t("Prefill · 4 个 prompt tokens", "Prefill · 4 prompt tokens")
+        : "Decode " + step + t(" · 当前长度 ", " · Current length ") + s.length;
     $("token-stream").innerHTML = tokens
       .map(
         (token, i) =>
-          `<span class="token ${i >= s.length ? "future" : i === s.length - 1 || step === 0 || !cached ? "fresh" : "cached"}" title="位置 ${
-            i + 1
-          }">${esc(token)}</span>`
+          `<span class="token ${i >= s.length ? "future" : i === s.length - 1 || step === 0 || !cached ? "fresh" : "cached"}" title="${t(
+            "位置",
+            "Position"
+          )} ${i + 1}">${esc(token)}</span>`
       )
       .join("");
     const projection = $("projection-grid");
@@ -65,9 +70,13 @@
           Array.from({ length: s.length }, (_, i) => {
             const fresh = !cached || step === 0 || i === s.length - 1;
             const cls = fresh ? "fresh" : kind === "Q" ? "" : "cached";
-            const label = fresh ? "算" : kind === "Q" ? "·" : "存";
+            const label = fresh ? t("算", "+") : kind === "Q" ? "·" : t("存", "\u21ba");
             return `<span class="projection-cell ${cls}" title="${kind} ${i + 1}：${
-              fresh ? "本步计算" : kind === "Q" ? "旧 Query 不需要重算" : "复用缓存"
+              fresh
+                ? t("本步计算", "Computed this step")
+                : kind === "Q"
+                  ? t("旧 Query 不需要重算", "Old Query not needed")
+                  : t("复用缓存", "Reused from cache")
             }">${label}</span>`;
           }).join("")
       )
@@ -80,25 +89,48 @@
         (_, c) =>
           `<span class="attention-cell ${
             c > r ? "" : !cached || step === 0 ? "recomputed" : r === s.length - 1 ? "visible" : "inactive"
-          }" title="Query ${r + 1} / Key ${c + 1}${c > r ? "：因果 mask 屏蔽" : ""}"></span>`
+          }" title="Query ${r + 1} / Key ${c + 1}${c > r ? t("：因果 mask 屏蔽", ": blocked by the causal mask") : ""}"></span>`
       ).join("")
     ).join("");
-    grid.setAttribute("aria-label", `${s.length} 乘 ${s.length} 的因果矩阵，本步 ${s.pairs} 个有效配对`);
+    grid.setAttribute(
+      "aria-label",
+      t(
+        `${s.length} 乘 ${s.length} 的因果矩阵，本步 ${s.pairs} 个有效配对`,
+        `${s.length} by ${s.length} causal matrix, ${s.pairs} valid pairs this step`
+      )
+    );
     $("attention-caption").textContent =
       cached && step > 0
-        ? "只有最后一行参与本步计算。旧行不重算，上三角被因果 mask 屏蔽。"
-        : "处理全部已有位置的因果 attention。每行只能看见自身及之前的位置。";
+        ? t(
+            "只有最后一行参与本步计算。旧行不重算，上三角被因果 mask 屏蔽。",
+            "Only the final row is computed in this step. Old rows are not recomputed. The causal mask blocks the upper triangle."
+          )
+        : t(
+            "处理全部已有位置的因果 attention。每行只能看见自身及之前的位置。",
+            "Compute causal attention for every existing position. Each row can see only itself and earlier positions."
+          );
     $("decode-new").textContent = s.positions;
     $("decode-stored").textContent = s.vectors;
     $("decode-pairs").textContent = s.pairs;
     $("decode-explanation").textContent =
       step === 0
-        ? "图中展示一层的一个头。Prefill 建立 4 个位置的状态。最后一个位置的输出预测下一个 token，该 token 的 K/V 将在下一次 forward 中写入。"
+        ? t(
+            "图中展示一层的一个头。Prefill 建立 4 个位置的状态。最后一个位置的输出预测下一个 token，该 token 的 K/V 将在下一次 forward 中写入。",
+            "This shows one head in one layer. Prefill builds states for four positions. The final output predicts the next token, whose K/V will be stored during the next forward pass."
+          )
         : cached
-          ? `当前输入第 ${s.length} 个 token，只计算该位置各层的 Q/K/V。历史 ${s.length - 1} 个位置的 K/V 直接复用，用当前 Query 读取全部 ${
-              s.length
-            } 个位置。`
-          : `关闭缓存后，对 ${s.length} 个位置重新计算。本步仍有临时 K/V，但不跨步保存，所以“持久保存”计数为 0。`;
+          ? t(
+              `当前输入第 ${s.length} 个 token，只计算该位置各层的 Q/K/V。历史 ${s.length - 1} 个位置的 K/V 直接复用，用当前 Query 读取全部 ${
+                s.length
+              } 个位置。`,
+              `Token ${s.length} is the current input. Compute Q/K/V only for this position in every layer. Reuse K/V for the previous ${
+                s.length - 1
+              } positions. The current Query reads all ${s.length} positions.`
+            )
+          : t(
+              `关闭缓存后，对 ${s.length} 个位置重新计算。本步仍有临时 K/V，但不跨步保存，所以“持久保存”计数为 0。`,
+              `With caching disabled, recompute all ${s.length} positions. This step still has temporary K/V, but none persist to the next step, so the persistent count is zero.`
+            );
     $("decode-prev").disabled = step === 0;
     $("decode-next").disabled = step === 8;
   }
@@ -127,7 +159,7 @@
       return;
     }
     if (Number($("decode-step").value) === 8) $("decode-step").value = 0;
-    $("decode-play").textContent = "暂停";
+    $("decode-play").textContent = t("暂停", "Pause");
     $("decode-play").setAttribute("aria-pressed", "true");
     renderDecode();
     timer = setInterval(() => {
@@ -146,15 +178,21 @@
     const p = Object.fromEntries(memIds.map((key) => [key, Number($("mem-" + key).value)]));
     $("mem-length-label").textContent = num(p.length);
     if (memIds.some((key) => $("mem-" + key).value === "" || !$("mem-" + key).checkValidity())) {
-      $("mem-total").textContent = "参数待补全";
+      $("mem-total").textContent = t("参数待补全", "Check parameters");
       $("memory-chart").innerHTML = "";
       return;
     }
     const result = K.kvBytes(p),
       gib = result.total / 2 ** 30;
     $("mem-total").innerHTML = `${gib.toFixed(gib < 1 ? 3 : 2)} <small>GiB</small>`;
-    $("mem-breakdown").textContent = `纯 K/V 载荷 ${(result.payload / 2 ** 30).toFixed(3)} GiB，附加 ${p.overhead}% 假设开销。`;
-    $("mem-per-token").textContent = `每新增一个 token 位置（全 batch）：${num(Math.round(result.perToken))} bytes。`;
+    $("mem-breakdown").textContent = t(
+      `纯 K/V 载荷 ${(result.payload / 2 ** 30).toFixed(3)} GiB，附加 ${p.overhead}% 假设开销。`,
+      `K/V payload: ${(result.payload / 2 ** 30).toFixed(3)} GiB, plus ${p.overhead}% assumed overhead.`
+    );
+    $("mem-per-token").textContent = t(
+      `每新增一个 token 位置（全 batch）：${num(Math.round(result.perToken))} bytes。`,
+      `Per additional token position across the batch: ${num(Math.round(result.perToken))} bytes.`
+    );
     document.querySelectorAll("[data-heads]").forEach((button) => {
       const active = Number(button.dataset.heads) === p.heads;
       button.classList.toggle("active", active);
@@ -172,9 +210,10 @@
       plotH = height - top - bottom;
     const x = (t) => left + (t / maxLength) * plotW,
       y = (m) => height - bottom - (m / maxGiB) * plotH;
-    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="长度 ${num(p.length)} 时占用 ${gib.toFixed(
-      3
-    )} GiB，容量随长度线性增长"><title>KV 缓存容量随长度增长</title>`;
+    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${t(
+      `长度 ${num(p.length)} 时占用 ${gib.toFixed(3)} GiB，容量随长度线性增长`,
+      `${gib.toFixed(3)} GiB at length ${num(p.length)}. Capacity grows linearly with length.`
+    )}"><title>${t("KV 缓存容量随长度增长", "KV cache capacity versus length")}</title>`;
     for (let i = 0; i <= 4; i++) {
       const value = (maxGiB * i) / 4,
         yy = y(value);
@@ -215,14 +254,15 @@
       return lengths
         .map((n, i) => {
           const slots = n === 0 ? 0 : paged ? Math.ceil(n / block) * block : 24;
-          return `<div><div class="allocation-label">请求 ${"ABCD"[i]} · ${
-            n === 0 ? "已释放" : n + " tokens"
+          return `<div><div class="allocation-label">${t("请求", "Request")} ${"ABCD"[i]} · ${
+            n === 0 ? t("已释放", "Released") : n + " tokens"
           }</div><div class="allocation-request request-${i}">${Array.from(
             { length: slots },
             (_, j) =>
-              `<span class="${j < n ? "used" : ""} ${paged && (j + 1) % block === 0 ? "block-end" : ""}" title="${"ABCD"[i]} 位置 ${j + 1}：${
-                j < n ? "有效 KV" : "已分配但空闲"
-              }"></span>`
+              `<span class="${j < n ? "used" : ""} ${paged && (j + 1) % block === 0 ? "block-end" : ""}" title="${"ABCD"[i]} ${t(
+                "位置",
+                "position"
+              )} ${j + 1}：${j < n ? t("有效 KV", "Live KV") : t("已分配但空闲", "Allocated but unused")}"></span>`
           ).join("")}</div></div>`;
         })
         .join("");
@@ -233,7 +273,7 @@
     $("page-contiguous-waste").textContent = stats.contiguousWaste;
     $("page-waste").textContent = stats.pagedWaste;
     $("page-grow").disabled = lengths.filter((n) => n > 0).every((n) => n === 24);
-    $("page-release").textContent = released ? "恢复请求 B" : "释放请求 B";
+    $("page-release").textContent = released ? t("恢复请求 B", "Restore request B") : t("释放请求 B", "Release request B");
     $("page-release").setAttribute("aria-pressed", String(released));
   }
   $("page-size").addEventListener("change", renderPages);
@@ -275,9 +315,11 @@
                 light = 96 - a * 64;
               return `<span class="heat-cell" tabindex="0" style="background:hsl(169 44% ${light}%);color:${
                 a > 0.61 ? "#fff" : "#132f2c"
-              }" title="Token ${r + 1}, channel ${c + 1}：${x.toFixed(5)}，误差 ${(x - original[r][c]).toFixed(5)}" aria-label="Token ${
-                r + 1
-              }, channel ${c + 1}，值 ${x.toFixed(3)}，误差 ${(x - original[r][c]).toFixed(3)}">${x.toFixed(1)}</span>`;
+              }" title="Token ${r + 1}, channel ${c + 1}：${x.toFixed(5)}${t("，误差 ", ", error ")}${(x - original[r][c]).toFixed(
+                5
+              )}" aria-label="Token ${r + 1}, channel ${c + 1}${t("，值 ", ", value ")}${x.toFixed(3)}${t("，误差 ", ", error ")}${(
+                x - original[r][c]
+              ).toFixed(3)}">${x.toFixed(1)}</span>`;
             })
             .join("")
         )
@@ -297,19 +339,28 @@
       policy = $("dynamic-policy").value;
     const result = K.allocation(phase, budget, policy),
       previous = phase ? K.allocation(phase - 1, budget, policy).selected : [];
-    $("dynamic-phase").textContent = phase + 1 + " / 5 · " + K.phases[phase];
+    $("dynamic-phase").textContent =
+      phase +
+      1 +
+      " / 5 · " +
+      t(K.phases[phase], ["Confirm constraints", "Call tools", "Analyze results", "Revisit constraints", "Generate the answer"][phase]);
     $("dynamic-regions").innerHTML = result.regions
       .map(
         (r) =>
-          `<div class="region ${r.hot ? "hot" : ""}"><div class="region-header"><span>R${r.id + 1} ${r.name}</span><small>${
-            r.hot ? "8-bit 近似" : "4-bit 基础"
+          `<div class="region ${r.hot ? "hot" : ""}"><div class="region-header"><span>R${r.id + 1} ${t(
+            r.name,
+            ["User constraints", "Tool specifications", "Retrieved passages", "Tool results", "Intermediate plan", "Verification log"][r.id]
+          )}</span><small>${
+            r.hot ? t("8-bit 近似", "8-bit approximation") : t("4-bit 基础", "4-bit base")
           }</small></div><div class="signal-row"><span>π</span><div class="signal-track"><span style="width:${
             r.pi * 100
           }%"></span></div><span>${r.pi.toFixed(
             2
           )}</span></div><div class="signal-row risk"><span>d</span><div class="signal-track"><span style="width:${
             r.risk * 100
-          }%"></span></div><span>${r.risk.toFixed(2)}</span></div><div class="region-score">排序分数 ${r.score.toFixed(3)}</div></div>`
+          }%"></span></div><span>${r.risk.toFixed(2)}</span></div><div class="region-score">${t("排序分数", "Ranking score")} ${r.score.toFixed(
+            3
+          )}</div></div>`
       )
       .join("");
     $("dynamic-gpu").innerHTML = result.regions
@@ -321,14 +372,28 @@
     const added = result.selected.filter((id) => !previous.includes(id)),
       removed = previous.filter((id) => !result.selected.includes(id));
     $("dynamic-transfers").textContent = added.length + " / " + removed.length;
-    $("dynamic-explanation").textContent = `当前升级：${result.selected.map((id) => "R" + (id + 1)).join("、")}。${
-      phase === 0
-        ? "第一阶段从仅有基础表示开始。"
-        : "相对前一教学阶段，" + (added.length ? "需加载 " + added.map((id) => "R" + (id + 1)).join("、") + " 的残差。" : "无需新加载残差。")
-    }${
-      removed.length ? " " + removed.map((id) => "R" + (id + 1)).join("、") + " 释放 GPU 残差，主机仍保留恢复信息。" : ""
-    } 改变排序信号，可以比较“经常被关注”和“对精度敏感”是否选出同一区域。`;
-    $("dynamic-next").textContent = phase === 4 ? "回到第一阶段" : "进入下一阶段";
+    const ids = (list) => list.map((id) => "R" + (id + 1)).join(", ");
+    $("dynamic-explanation").textContent = t(
+      `当前升级：${ids(result.selected)}。${
+        phase === 0
+          ? "第一阶段从仅有基础表示开始。"
+          : added.length
+            ? `相对前一教学阶段，需加载 ${ids(added)} 的残差。`
+            : "相对前一教学阶段，无需新加载残差。"
+      }${
+        removed.length ? ` ${ids(removed)} 释放 GPU 残差，主机仍保留恢复信息。` : ""
+      } 改变排序信号，可以比较“经常被关注”和“对精度敏感”是否选出同一区域。`,
+      `Upgraded: ${ids(result.selected)}. ${
+        phase === 0
+          ? "The first phase starts with only the bases on the GPU."
+          : added.length
+            ? `Compared with the previous teaching phase, load residuals for ${ids(added)}.`
+            : "No new residuals are loaded compared with the previous teaching phase."
+      }${
+        removed.length ? ` Release GPU residuals for ${ids(removed)}. Recovery information remains on the host.` : ""
+      } Change the ranking signal to compare frequent attention with sensitivity to precision.`
+    );
+    $("dynamic-next").textContent = phase === 4 ? t("回到第一阶段", "Back to first phase") : t("进入下一阶段", "Next phase");
   }
   ["dynamic-step", "dynamic-budget", "dynamic-policy"].forEach((id) => $(id).addEventListener("input", renderDynamic));
   $("dynamic-next").addEventListener("click", () => {
@@ -347,30 +412,39 @@
             .join("")}</div>`
       )
       .join("");
-    $("prefix-result").textContent = `最长公共前缀：${result.count} 个示意 token。请求 B 后续的 ${
-      result.right.length - result.count
-    } 个 token 需要继续计算，即使其中部分文字也出现在 A 中。这里假设模型、adapter、位置和 mask 等缓存身份条件一致。`;
+    $("prefix-result").textContent = t(
+      `最长公共前缀：${result.count} 个示意 token。请求 B 后续的 ${
+        result.right.length - result.count
+      } 个 token 需要继续计算，即使其中部分文字也出现在 A 中。这里假设模型、adapter、位置和 mask 等缓存身份条件一致。`,
+      `Longest common prefix: ${result.count} illustrative tokens. Request B still needs computation for its remaining ${
+        result.right.length - result.count
+      } tokens, even if some also appear in A. This assumes matching model, adapter, positions, masks, and other cache identity conditions.`
+    );
   }
   ["prefix-a", "prefix-b"].forEach((id) => $(id).addEventListener("input", renderPrefix));
   renderPrefix();
   // Reading list: persistent local read markers, filters, and resilient citation jumps.
   const resources = window.KV_RESOURCES || [],
     categories = [
-      ["all", "全部方向"],
-      ["foundations", "基础原理"],
-      ["systems", "推理系统"],
-      ["quantization", "量化"],
-      ["eviction", "淘汰与压缩"],
-      ["reuse", "缓存复用"],
+      ["all", "全部方向", "All topics"],
+      ["foundations", "基础原理", "Foundations"],
+      ["systems", "推理系统", "Serving systems"],
+      ["quantization", "量化", "Quantization"],
+      ["eviction", "淘汰与压缩", "Eviction and compression"],
+      ["reuse", "缓存复用", "Cache reuse"],
     ];
   let category = "all";
   const savedRead = getSaved("kv-lab-read", []);
   const read = new Set(Array.isArray(savedRead) ? savedRead : []);
-  $("library-filters").innerHTML = categories
-    .map(
-      ([id, label]) => `<button class="chip ${id === "all" ? "active" : ""}" data-category="${id}" aria-pressed="${id === "all"}">${label}</button>`
-    )
-    .join("");
+  function renderFilters() {
+    $("library-filters").innerHTML = categories
+      .map(
+        ([id, zh, en]) =>
+          `<button class="chip ${id === category ? "active" : ""}" data-category="${id}" aria-pressed="${id === category}">${t(zh, en)}</button>`
+      )
+      .join("");
+  }
+  renderFilters();
   function renderLibrary(printAll = false) {
     const search = $("library-search").value.trim().toLowerCase(),
       kind = $("library-kind").value,
@@ -381,28 +455,45 @@
         ((category === "all" || r.category === category) &&
           (kind === "all" || r.kind === kind) &&
           (!cited || r.dynamicRef) &&
-          (!search || [r.id, r.title, r.shortName, r.year, r.why, r.question, r.venue].join(" ").toLowerCase().includes(search)))
+          (!search ||
+            [r.id, r.title, r.shortName, r.year, r.why, r.question, r.whyEn, r.questionEn, r.authors, r.venue]
+              .join(" ")
+              .toLowerCase()
+              .includes(search)))
     );
-    $("library-count").textContent = filtered.length + " / " + resources.length + " 条资料";
-    $("read-count").textContent = "已读 " + resources.filter((r) => read.has(r.id)).length + " 条";
+    $("library-count").textContent = filtered.length + " / " + resources.length + t(" 条资料", " resources");
+    $("read-count").textContent = t("已读 ", "Read: ") + resources.filter((r) => read.has(r.id)).length;
     $("resource-list").innerHTML = filtered.length
       ? filtered
-          .map(
-            (r) =>
-              `<article id="ref-${r.id}" class="resource-card"><div class="resource-meta"><span class="resource-id">${r.id}</span><span>${esc(
-                r.venue
-              )}${r.year ? " · " + r.year : ""}</span>${r.dynamicRef ? '<span class="cited-badge">DynamicKV 引用</span>' : ""}</div><h3>${esc(
-                r.title
-              )}</h3><p>${esc(r.why)}</p>${
-                r.question ? '<div class="resource-question">' + esc(r.question) + "</div>" : ""
-              }<div class="resource-links"><a href="${esc(r.url)}" target="_blank" rel="noopener">${r.kind === "paper" ? "原文 PDF" : "原网页"}</a>${
-                r.archive ? '<a href="' + esc(r.archive) + '" target="_blank" rel="noopener">归档与导读</a>' : ""
-              }<label><input type="checkbox" data-read="${r.id}" ${read.has(r.id) ? "checked" : ""} aria-label="将 ${
-                r.id
-              } 标记为已读">已读</label></div></article>`
-          )
+          .map((r) => {
+            const why = t(r.why, r.whyEn),
+              question = t(r.question, r.questionEn);
+            const date = r.published || r.year || t("无标注日期", "n.d.");
+            return `<article id="ref-${r.id}" class="resource-card"><div class="resource-meta"><span class="resource-id">${r.id}</span><span>${esc(
+              r.venue
+            )}${r.year ? " · " + r.year : ""}</span>${
+              r.dynamicRef ? `<span class="cited-badge">${t("DynamicKV 引用", "Cited by DynamicKV")}</span>` : ""
+            }</div>
+        <h3>${esc(r.title)}</h3>
+        <p class="reference-authors">${esc(r.authors)} · ${esc(date)}</p>
+        <p class="reference-note">${esc(t(r.note, r.noteEn))}${r.kind === "web" ? ` · ${t("访问日期", "Accessed")} ${esc(r.accessed)}` : ""}</p>
+        <p>${esc(why)}</p>${question ? `<div class="resource-question">${esc(question)}</div>` : ""}
+        <div class="resource-links"><a href="${esc(r.url)}" target="_blank" rel="noopener">${
+          r.kind === "paper" ? t("原文 PDF", "Original PDF") : t("原网页", "Original page")
+        }</a>
+        ${
+          r.sourceUrl && r.sourceUrl !== r.url
+            ? `<a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">${t("文献信息", "Source record")}</a>`
+            : ""
+        }
+        ${r.archive ? `<a href="${esc(r.archive)}" target="_blank" rel="noopener">${t("归档与导读", "Archive and guide")}</a>` : ""}
+        <label><input type="checkbox" data-read="${r.id}" ${read.has(r.id) ? "checked" : ""} aria-label="${t(
+          `将 ${r.id} 标记为已读`,
+          `Mark ${r.id} as read`
+        )}">${t("已读", "Read")}</label></div></article>`;
+          })
           .join("")
-      : '<p class="micro">没有匹配资料，试试清空搜索或切换分类。</p>';
+      : `<p class="micro">${t("没有匹配资料，试试清空搜索或切换分类。", "No matching resources. Clear the search or change the filters.")}</p>`;
     $("resource-list")
       .querySelectorAll("[data-read]")
       .forEach((input) =>
@@ -410,21 +501,17 @@
           if (input.checked) read.add(input.dataset.read);
           else read.delete(input.dataset.read);
           save("kv-lab-read", [...read]);
-          $("read-count").textContent = "已读 " + resources.filter((r) => read.has(r.id)).length + " 条";
+          $("read-count").textContent = t("已读 ", "Read: ") + resources.filter((r) => read.has(r.id)).length;
         })
       );
   }
-  document.querySelectorAll("[data-category]").forEach((button) =>
-    button.addEventListener("click", () => {
-      category = button.dataset.category;
-      document.querySelectorAll("[data-category]").forEach((b) => {
-        const active = b === button;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-pressed", String(active));
-      });
-      renderLibrary();
-    })
-  );
+  $("library-filters").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-category]");
+    if (!button) return;
+    category = button.dataset.category;
+    renderFilters();
+    renderLibrary();
+  });
   ["library-search", "library-kind", "library-cited"].forEach((id) => $(id).addEventListener("input", () => renderLibrary()));
   renderLibrary();
   function revealReference(hash) {
@@ -477,6 +564,19 @@
     { passive: true }
   );
   updateProgress();
+  document.addEventListener("kv-languagechange", () => {
+    setTheme(document.documentElement.dataset.theme);
+    $("decode-play").textContent = timer ? t("暂停", "Pause") : t("自动播放", "Play");
+    renderDecode();
+    renderMemory();
+    renderPages();
+    renderQuant();
+    renderDynamic();
+    renderPrefix();
+    renderFilters();
+    renderLibrary();
+    requestAnimationFrame(updateProgress);
+  });
   addEventListener("beforeprint", () => {
     document.querySelectorAll("details").forEach((d) => {
       d.dataset.wasOpen = String(d.open);

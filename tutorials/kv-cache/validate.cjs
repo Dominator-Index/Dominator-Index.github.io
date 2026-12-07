@@ -56,6 +56,21 @@ const resources = context.window.KV_RESOURCES;
 assert.equal(resources.filter((r) => r.kind === "paper").length, 22);
 assert.equal(resources.filter((r) => r.kind === "web").length, 11);
 assert.equal(new Set(resources.map((r) => r.id)).size, 33);
+const bib = fs.readFileSync(path.join(__dirname, "references.bib"), "utf8");
+const references = fs.readFileSync(path.join(__dirname, "references.md"), "utf8");
+for (const resource of resources) {
+  for (const key of ["authors", "whyEn", "note", "noteEn", "sourceUrl", "accessed"]) {
+    assert(resource[key], `${resource.id}: missing ${key}`);
+  }
+  if (resource.kind === "paper") assert(resource.questionEn, `${resource.id}: missing English reading question`);
+  assert(new URL(resource.sourceUrl).protocol === "https:");
+  assert(bib.includes("{KVLab" + resource.id + ","), "Missing BibTeX entry " + resource.id);
+  assert(references.includes("## [" + resource.id + "]"), "Missing reference " + resource.id);
+}
+assert.equal([...bib.matchAll(/^@/gm)].length, 33);
+assert(bib.includes("@unpublished{KVLabP11,"), "DynamicKV must not be represented as an accepted conference paper");
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "translations.js"), "utf8"), context);
+assert(Object.values(context.window.KV_TRANSLATIONS).every((value) => typeof value === "string" && value.trim()));
 const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]);
 assert.equal(new Set(ids).size, ids.length, "Duplicate HTML IDs");

@@ -1,0 +1,330 @@
+% KV Cache Lab references. Metadata checked 2026-12-07. UTF-8.
+% P11 is under review, not an accepted ICLR paper.
+
+@inproceedings{KVLabP01,
+  author = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N. Gomez and Łukasz Kaiser and Illia Polosukhin},
+  title = {{Attention Is All You Need}},
+  year = {2017},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://arxiv.org/abs/1706.03762},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2017. Archived version: arXiv:1706.03762v7 (2023-08-02).}
+}
+
+@misc{KVLabP02,
+  author = {Noam Shazeer},
+  title = {{Fast Transformer Decoding: One Write-Head is All You Need}},
+  year = {2019},
+  url = {https://arxiv.org/abs/1911.02150},
+  urldate = {2026-12-07},
+  note = {arXiv:1911.02150v1 (2019-11-06). Cited as a preprint.},
+  eprint = {1911.02150},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{KVLabP03,
+  author = {Joshua Ainslie and James Lee-Thorp and Michiel de Jong and Yury Zemlyanskiy and Federico Lebrón and Sumit Sanghai},
+  title = {{GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints}},
+  year = {2023},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+  url = {https://aclanthology.org/2023.emnlp-main.298/},
+  urldate = {2026-12-07},
+  note = {EMNLP 2023 conference paper.}
+}
+
+@inproceedings{KVLabP04,
+  author = {Tri Dao and Daniel Y. Fu and Stefano Ermon and Atri Rudra and Christopher Ré},
+  title = {{FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness}},
+  year = {2022},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://arxiv.org/abs/2205.14135},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2022 conference paper.}
+}
+
+@inproceedings{KVLabP05,
+  author = {Woosuk Kwon and Zhuohan Li and Siyuan Zhuang and Ying Sheng and Lianmin Zheng and Cody Hao Yu and Joseph E. Gonzalez and Hao Zhang and Ion Stoica},
+  title = {{Efficient Memory Management for Large Language Model Serving with PagedAttention}},
+  year = {2023},
+  booktitle = {Proceedings of the 29th Symposium on Operating Systems Principles},
+  url = {https://arxiv.org/abs/2309.06180},
+  urldate = {2026-12-07},
+  note = {SOSP 2023 conference paper.}
+}
+
+@inproceedings{KVLabP06,
+  author = {Zirui Liu and Jiayi Yuan and Hongye Jin and Shaochen Zhong and Zhaozhuo Xu and Vladimir Braverman and Beidi Chen and Xia Hu},
+  title = {{KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache}},
+  year = {2024},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  url = {https://proceedings.mlr.press/v235/liu24bz.html},
+  urldate = {2026-12-07},
+  note = {ICML 2024, PMLR 235, pp. 32332–32344.}
+}
+
+@misc{KVLabP07,
+  author = {June Yong Yang and Byeongwook Kim and Jeongin Bae and Beomseok Kwon and Gunho Park and Eunho Yang and Se Jung Kwon and Dongsoo Lee},
+  title = {{No Token Left Behind: Reliable KV Cache Compression via Importance-Aware Mixed Precision Quantization}},
+  year = {2024},
+  url = {https://arxiv.org/abs/2402.18096},
+  urldate = {2026-12-07},
+  note = {arXiv:2402.18096v1 (2024-02-28). The archived preprint is cited here.},
+  eprint = {2402.18096},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{KVLabP08,
+  author = {Coleman Hooper and Sehoon Kim and Hiva Mohammadzadeh and Michael W. Mahoney and Yakun Sophia Shao and Kurt Keutzer and Amir Gholami},
+  title = {{KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization}},
+  year = {2024},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://proceedings.neurips.cc/paper_files/paper/2024/file/028fcbcf85435d39a40c4d61b42c99a4-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2024 conference paper.}
+}
+
+@inproceedings{KVLabP09,
+  author = {Chengxi Liao and Zeyi Wen},
+  title = {{Channel-Aware Mixed-Precision Quantization for Efficient Long-Context Inference}},
+  year = {2026},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://proceedings.iclr.cc/paper_files/paper/2026/file/55f5aa8d997a8071d0651e0009ec49a2-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {ICLR 2026 conference paper.}
+}
+
+@inproceedings{KVLabP10,
+  author = {Tengxuan Liu and Shiyao Li and Jiayi Yang and Tianchen Zhao and Feng Zhou and Xiaohui Song and Guohao Dai and Shengen Yan and Huazhong Yang and Yu Wang},
+  title = {{PM-KVQ: Progressive Mixed-precision KV Cache Quantization for Long-CoT LLMs}},
+  year = {2026},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://proceedings.iclr.cc/paper_files/paper/2026/file/afb8caec018d3c8f6ef8b81fa52386fe-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {ICLR 2026 conference paper.}
+}
+
+@unpublished{KVLabP11,
+  author = {{Anonymous authors}},
+  title = {{DynamicKV: Predictive and Reversible KV-Cache Precision Allocation for Agentic LLM Inference}},
+  url = {https://openreview.net/forum?id=ReOTai8HD3},
+  urldate = {2026-12-07},
+  note = {ICLR 2027 submission, under double-blind review. 2027 is the submission venue year, not a claim of acceptance or publication.}
+}
+
+@misc{KVLabP12,
+  author = {Ayushman Garg and Akshita Gupta and Shaswata Bhattacharya and Abhishek Gupta and Sandeep Kumar and Manoj Kumar},
+  title = {{QEvict: Recoverable Quantized KV Eviction for Attention-Drift-Robust Long-Context Decoding}},
+  year = {2026},
+  url = {https://arxiv.org/abs/2608.05326},
+  urldate = {2026-12-07},
+  note = {arXiv:2608.05326, preprint.},
+  eprint = {2608.05326},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{KVLabP13,
+  author = {Zhenyu Zhang and Ying Sheng and Tianyi Zhou and Tianlong Chen and Lianmin Zheng and Ruisi Cai and Zhao Song and Yuandong Tian and Christopher Ré and Clark Barrett and Zhangyang Wang and Beidi Chen},
+  title = {{H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models}},
+  year = {2023},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://proceedings.neurips.cc/paper_files/paper/2023/file/6ceefa7b15572587b78ecfcebb2827f8-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2023 conference paper.}
+}
+
+@inproceedings{KVLabP14,
+  author = {Guangxuan Xiao and Yuandong Tian and Beidi Chen and Song Han and Mike Lewis},
+  title = {{Efficient Streaming Language Models with Attention Sinks}},
+  year = {2024},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://arxiv.org/abs/2309.17453},
+  urldate = {2026-12-07},
+  note = {ICLR 2024 conference paper.}
+}
+
+@inproceedings{KVLabP15,
+  author = {Suyu Ge and Yunan Zhang and Liyuan Liu and Minjia Zhang and Jiawei Han and Jianfeng Gao},
+  title = {{Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs}},
+  year = {2024},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://arxiv.org/abs/2310.01801},
+  urldate = {2026-12-07},
+  note = {ICLR 2024 conference paper.}
+}
+
+@inproceedings{KVLabP16,
+  author = {Yuhong Li and Yingbing Huang and Bowen Yang and Bharat Venkitesh and Acyr Locatelli and Hanchen Ye and Tianle Cai and Patrick Lewis and Deming Chen},
+  title = {{SnapKV: LLM Knows What You are Looking for Before Generation}},
+  year = {2024},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://proceedings.neurips.cc/paper_files/paper/2024/file/28ab418242603e0f7323e54185d19bde-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2024 conference paper.}
+}
+
+@misc{KVLabP17,
+  author = {Zefan Cai and Yichi Zhang and Bofei Gao and Yuliang Liu and Yucheng Li and Tianyu Liu and Keming Lu and Wayne Xiong and Yue Dong and Junjie Hu and Wen Xiao},
+  title = {{PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling}},
+  year = {2024},
+  url = {https://arxiv.org/abs/2406.02069},
+  urldate = {2026-12-07},
+  note = {arXiv:2406.02069, first submitted in 2024. Archived v4: 2025-05-15. The submission year is not a formal publication year.},
+  eprint = {2406.02069},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{KVLabP18,
+  author = {Ngoc Bui and Shubham Sharma and Simran Lamba and Saumitra Mishra and Rex Ying},
+  title = {{Cache What Lasts: Token Retention for Memory-Bounded KV Cache in LLMs}},
+  year = {2026},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://proceedings.iclr.cc/paper_files/paper/2026/file/c3887741ee4e655494770be95303383f-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {ICLR 2026 conference paper.}
+}
+
+@inproceedings{KVLabP19,
+  author = {Akshat Ramachandran and Marina Neseem and Charbel Sakr and Rangharajan Venkatesan and Brucek Khailany and Tushar Krishna},
+  title = {{ThinKV: Thought-Adaptive KV Cache Compression for Efficient Reasoning Models}},
+  year = {2026},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://proceedings.iclr.cc/paper_files/paper/2026/file/b2b502c3629beadda06311386d2c6f73-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {ICLR 2026 conference paper.}
+}
+
+@inproceedings{KVLabP20,
+  author = {Jinwoo Ahn and Ingyu Seong and Akhil Kedia and Junhan Kim and Hyemi Jang and Kangwook Lee and Yongkweon Jeon},
+  title = {{LookaheadKV: Fast and Accurate KV Cache Eviction by Glimpsing into the Future without Generation}},
+  year = {2026},
+  booktitle = {International Conference on Learning Representations},
+  url = {https://proceedings.iclr.cc/paper_files/paper/2026/file/746222c1871d3fa7a94bdacabc34e26c-Paper-Conference.pdf},
+  urldate = {2026-12-07},
+  note = {ICLR 2026 conference paper.}
+}
+
+@inproceedings{KVLabP21,
+  author = {Lianmin Zheng and Liangsheng Yin and Zhiqiang Xie and Chuyue Sun and Jeff Huang and Cody Hao Yu and Shiyi Cao and Christos Kozyrakis and Ion Stoica and Joseph E. Gonzalez and Clark Barrett and Ying Sheng},
+  title = {{SGLang: Efficient Execution of Structured Language Model Programs}},
+  year = {2024},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://arxiv.org/abs/2312.07104},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2024 conference paper.}
+}
+
+@inproceedings{KVLabP22,
+  author = {Saehun Chun and Wonje Choi and Jinwoo Jang and Taeyoon Kwack and Honguk Woo},
+  title = {{HeMeR: Heterogeneous Memory Reconciliation for Embodied Agents via Structured KV Reuse}},
+  year = {2026},
+  booktitle = {Advances in Neural Information Processing Systems},
+  url = {https://neurips.cc/virtual/2026/poster/148497},
+  urldate = {2026-12-07},
+  note = {NeurIPS 2026, Oral. Presentation category checked against the conference record.}
+}
+
+@misc{KVLabW01,
+  author = {{Hugging Face Transformers contributors}},
+  title = {{How caching works}},
+  howpublished = {Hugging Face Docs},
+  url = {https://huggingface.co/docs/transformers/main/en/cache_explanation},
+  urldate = {2026-12-07},
+  note = {Living documentation for the Transformers main branch. APIs vary by version.}
+}
+
+@misc{KVLabW02,
+  author = {{Hugging Face Transformers contributors}},
+  title = {{Cache strategies}},
+  howpublished = {Hugging Face Docs},
+  url = {https://huggingface.co/docs/transformers/main/en/kv_cache},
+  urldate = {2026-12-07},
+  note = {Living documentation for the Transformers main branch. APIs vary by version.}
+}
+
+@misc{KVLabW03,
+  author = {Sebastian Raschka},
+  title = {{Understanding and Coding the KV Cache in LLMs from Scratch}},
+  year = {2025},
+  howpublished = {Sebastian Raschka},
+  url = {https://magazine.sebastianraschka.com/p/coding-the-kv-cache-in-llms},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW04,
+  author = {Jay Alammar},
+  title = {{The Illustrated GPT-2}},
+  year = {2019},
+  howpublished = {Jay Alammar},
+  url = {https://jalammar.github.io/illustrated-gpt2/},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW05,
+  author = {Raushan Turganbay},
+  title = {{Unlocking Longer Generation with Key-Value Cache Quantization}},
+  year = {2024},
+  howpublished = {Hugging Face Blog},
+  url = {https://huggingface.co/blog/kv-cache-quantization},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW06,
+  author = {{vLLM Team}},
+  title = {{vLLM: Easy, Fast, and Cheap LLM Serving with PagedAttention}},
+  year = {2023},
+  howpublished = {vLLM},
+  url = {https://vllm.ai/blog/2023-06-20-vllm},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW07,
+  author = {{vLLM contributors}},
+  title = {{Automatic Prefix Caching}},
+  howpublished = {vLLM Docs},
+  url = {https://docs.vllm.ai/en/latest/design/prefix_caching/},
+  urldate = {2026-12-07},
+  note = {Living documentation for vLLM latest. Check against your installed version.}
+}
+
+@misc{KVLabW08,
+  author = {Tri Dao and Daniel Haziza and Francisco Massa and Grigory Sizov},
+  title = {{Flash-Decoding for long-context inference}},
+  year = {2023},
+  howpublished = {PyTorch},
+  url = {https://pytorch.org/blog/flash-decoding/},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW09,
+  author = {Lianmin Zheng and Liangsheng Yin and Zhiqiang Xie and Jeff Huang and Chuyue Sun and Cody Hao Yu and Shiyi Cao and Christos Kozyrakis and Ion Stoica and Joseph E. Gonzalez and Clark Barrett and Ying Sheng},
+  title = {{Fast and Expressive LLM Inference with RadixAttention and SGLang}},
+  year = {2024},
+  howpublished = {LMSYS},
+  url = {https://www.lmsys.org/blog/2024-01-17-sglang/},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW10,
+  author = {Hafedh Hichri},
+  title = {{KV Caching Explained: Optimizing Transformer Inference Efficiency}},
+  year = {2025},
+  howpublished = {Hafedh Hichri / HF Community},
+  url = {https://huggingface.co/blog/not-lain/kv-caching},
+  urldate = {2026-12-07},
+  note = {Web tutorial or technical article.}
+}
+
+@misc{KVLabW11,
+  author = {{vLLM contributors}},
+  title = {{Quantized KV Cache}},
+  howpublished = {vLLM Docs},
+  url = {https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/},
+  urldate = {2026-12-07},
+  note = {Living documentation for vLLM latest. Check against your installed version.}
+}

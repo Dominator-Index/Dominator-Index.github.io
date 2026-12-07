@@ -256,6 +256,39 @@ pre code {
   color: var(--muted);
   text-decoration: none;
 }
+.language-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.language-switch button {
+  border: 0;
+  border-radius: 6px;
+  min-height: 32px;
+  min-width: 42px;
+  padding: 4px 9px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.language-switch button.active {
+  background: var(--accent);
+  color: white;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .text-button {
   border: 0;
   background: transparent;
@@ -1379,6 +1412,30 @@ td:first-child {
   color: var(--muted);
   margin-bottom: 12px;
 }
+.resource-card .reference-authors {
+  color: var(--ink);
+  font-size: 12px;
+}
+.resource-card .reference-note {
+  font-size: 11px;
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+.reference-tools {
+  padding: 20px 22px;
+  margin-bottom: 28px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  scroll-margin-top: calc(var(--header) + 24px);
+}
+.reference-tools p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+html[lang="en"] .sidebar nav a {
+  font-size: 12px;
+}
 .resource-question {
   padding-left: 12px;
   border-left: 2px solid var(--accent);
@@ -1875,6 +1932,29 @@ td:first-child {
   }
   .comparison-table table {
     min-width: 510px;
+  }
+}
+@media (max-width: 700px) {
+  :root {
+    --header: 108px;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 6px;
+  }
+  .top-actions {
+    width: 100%;
+    gap: 16px;
+  }
+  .language-switch {
+    margin-right: auto;
+  }
+  .top-actions .language-switch button {
+    font-size: 13px;
+  }
+  .resource-card {
+    scroll-margin-top: calc(var(--header) + 20px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

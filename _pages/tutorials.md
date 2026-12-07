@@ -11,8 +11,10 @@ description: Interactive notes connecting machine learning concepts with systems
 
 [**Open the interactive KV Cache tutorial**]({{ '/tutorials/kv-cache/' | relative_url }})
 
-A Chinese-language guide from causal attention to DynamicKV, with six interactive experiments, a memory calculator, and a categorized reading library of 22 papers. Topics include incremental decoding, MHA/MQA/GQA, PagedAttention, quantization, eviction, and prefix reuse.
+A Chinese/English guide from causal attention to DynamicKV, with a language switch, six interactive experiments, a memory calculator, and a categorized reading library of 22 papers and 11 web resources. Topics include incremental decoding, MHA/MQA/GQA, PagedAttention, quantization, eviction, and prefix reuse. Numbered references include author and publication details, original links, and a BibTeX download.
 
-**中文讲解 · 9 chapters · 6 experiments · 22 papers**
+**中文 / English · 9 chapters · 6 experiments · 33 references**
+
+[中文]({{ '/tutorials/kv-cache/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/kv-cache/?lang=en' | relative_url }})
 
 [Paper archive and reading notes](https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial)
