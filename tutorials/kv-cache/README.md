@@ -31,7 +31,7 @@ python -m http.server 8765
 
 Open `http://localhost:8765/tutorials/kv-cache/` for browser QA. Desktop (1440px) and mobile (390px) interactions, filtering, read-state persistence, HTML escaping and PDF printing were checked with Chromium on 2026-12-07.
 
-The DynamicKV experiment uses synthetic prediction scores and equal-sized regions. It illustrates allocation mechanics, not the trained paper predictors or empirical performance. The memory calculator reports KV capacity under explicit assumptions, not total model inference memory. The original-paper attribution is deliberately separated from the history of the underlying Transformer architecture.
+The DynamicKV experiment uses synthetic prediction scores and equal-sized regions to illustrate budget allocation and residual recovery. The memory calculator reports KV capacity under explicit assumptions. Full inference memory planning also includes model weights, workspaces, and allocator overhead. The historical overview follows the Transformer, MQA, and GQA papers.
 
 The library source and local PDF/HTML archives live in the separate MLSystem repository under `KV-Cache/Tutorial`. Rebuild the library with its `scripts/sync_library.py --site <absolute-path-to-this-directory>`. Original webpage snapshots and the newly collected PDFs remain local. Public pages link to original publishers and provide original reading guides.
 

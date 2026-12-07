@@ -1,6 +1,6 @@
 # KV Cache Lab — References
 
-Numbering matches the tutorial: P01–P22 are papers, W01–W11 are web resources. Titles and author names follow the original sources. Metadata was checked on 2026-12-07. An arXiv submission year is not necessarily a conference publication year. DynamicKV is an ICLR 2027 submission under review.
+Numbering matches the tutorial: P01–P22 are papers, W01–W11 are web resources. Titles and author names follow the original sources. Metadata was checked on 2026-12-07. arXiv entries record preprint submission years, and conference entries record the corresponding conference years. DynamicKV is an ICLR 2027 submission under review.
 
 ## [P01] Attention Is All You Need
 
@@ -86,7 +86,7 @@ ICLR 2026 conference paper.
 
 Anonymous authors. (2027). **DynamicKV: Predictive and Reversible KV-Cache Precision Allocation for Agentic LLM Inference**. ICLR · under review.
 
-ICLR 2027 submission, under double-blind review. 2027 is the submission venue year, not a claim of acceptance or publication.
+ICLR 2027 submission, under double-blind review. 2027 is the submission venue year.
 
 [Source record](https://openreview.net/forum?id=ReOTai8HD3) · [Original PDF](https://openreview.net/pdf?id=ReOTai8HD3) · Accessed 2026-12-07.
 
@@ -134,7 +134,7 @@ NeurIPS 2024 conference paper.
 
 Zefan Cai, Yichi Zhang, Bofei Gao, Yuliang Liu, Yucheng Li, Tianyu Liu, Keming Lu, Wayne Xiong, Yue Dong, Junjie Hu, Wen Xiao. (2024). **PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling**. arXiv.
 
-arXiv:2406.02069, first submitted in 2024. Archived v4: 2025-05-15. The submission year is not a formal publication year.
+arXiv:2406.02069, first submitted in 2024. Archived v4: 2025-05-15.
 
 [Source record](https://arxiv.org/abs/2406.02069) · [Original PDF](https://arxiv.org/pdf/2406.02069) · Accessed 2026-12-07.
 

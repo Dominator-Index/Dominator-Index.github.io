@@ -95,8 +95,7 @@
             </div>
           </div>
           <p class="lead">
-            KV Cache 保存的是<strong>每一层、每个历史位置的 Key 和 Value 张量</strong
-            >。它是与输入上下文相关的中间状态，不是模型权重，也不是存放文字的数据库。
+            KV Cache 保存的是<strong>每一层、每个历史位置的 Key 和 Value 张量</strong>。这些中间状态与输入上下文相关，可在后续解码步骤中复用。
           </p>
           <div class="qkv-grid">
             <article>
@@ -139,20 +138,20 @@
                 头共享一个 KV 头。实际内核可能按块或转置存储，不必物理连续地采用这个排列。
               </p>
               <p>
-                完整注意力通常写作 <code>softmax(QKᵀ / √dh + M)V</code>，其中被屏蔽的位置加负无穷。把分数乘以 0 不会令 softmax 概率为 0。分块 prefill
-                时，mask 也必须正确包含已有前缀的偏移。
+                完整注意力通常写作 <code>softmax(QKᵀ / √dh + M)V</code>，其中被屏蔽的位置加负无穷，使对应的 softmax 概率为 0。分块 prefill 时，mask
+                也必须正确包含已有前缀的偏移。
               </p>
               <p>
                 本教程主要讨论 decoder 的因果 self-attention。encoder 的双向注意力、encoder-decoder 的
-                cross-attention、滑动窗口或混合架构需要分别分析。推理缓存也不等同于训练时的 activation checkpointing。
+                cross-attention、滑动窗口或混合架构需要分别分析。
               </p>
             </div>
           </details>
           <div class="history">
-            <h3>“最初提出 KV Cache 的论文”怎么找？</h3>
+            <h3>KV Cache 的技术脉络</h3>
             <p>
-              目前核对的资料不足以把它归为单篇论文的独立发明。可靠的学习路径是先读 2017 年 Transformer 的架构与因果注意力，再读 2019 年 MQA
-              对增量解码、K/V 存储和带宽成本的明确分析，最后读 2023 年 GQA。不要把“架构源头”直接写成“KV Cache 首次提出”。
+              可以沿三篇论文理解这条技术脉络：2017 年 Transformer 提供 Q/K/V 与因果注意力的架构基础，2019 年 MQA 明确分析增量解码中的 K/V
+              存储和带宽成本，2023 年 GQA 进一步研究共享 KV 头的折中。
             </p>
             <div class="timeline">
               <a href="#ref-P01"><b>2017</b>Transformer<span>Q/K/V 与因果依赖</span></a
@@ -180,7 +179,7 @@
                 <span class="lab-tag">实验 A</span>
                 <h3>一步一步看缓存增长</h3>
               </div>
-              <span class="badge">单层单头示意 · 非模型输出</span>
+              <span class="badge">单层单头示意</span>
             </div>
             <div class="toolbar">
               <button id="decode-prev" class="button secondary">上一步</button><button id="decode-next" class="button primary">下一步</button
@@ -224,8 +223,8 @@
             <div>
               <h3>为什么仍会越生成越慢？</h3>
               <p>
-                缓存解码仍需扫描增长中的历史。生成到总长度 T 时，纯 attention 的累计计算仍是 O(T²)，不是
-                O(T)。上面计数不包含投影维度、FFN、通信和内核开销，不能直接当作端到端加速倍数。
+                缓存解码仍需扫描增长中的历史。生成到总长度 T 时，纯 attention 的累计计算是 O(T²)。上面的配对数衡量因果 attention
+                的计算规模。评估端到端速度还需计入投影维度、FFN、通信和内核开销。
               </p>
             </div>
           </div>
@@ -291,14 +290,14 @@
             </div>
             <div id="memory-chart" class="chart" role="img" aria-label="缓存容量随上下文长度线性增长"></div>
             <p class="lab-note">
-              计算器不包含模型权重、激活、工作区、CUDA graph、通信 buffer 或真实 allocator 浪费。低比特方案还可能保留
-              scale、zero-point、离群值和高精度窗口。多 GPU 部署要看实际 KV 分片或复制方式，不能总是直接除以 GPU 数。
+              计算器估算 K/V 数据载荷，并按指定百分比加入额外开销。评估完整显存需求时，还需计入模型权重、激活、工作区、CUDA graph、通信 buffer
+              和分配器开销。低比特方案可能保留 scale、zero-point、离群值和高精度窗口。多 GPU 部署应按实际 KV 分片或复制方式计算每张卡的容量。
             </p>
           </div>
           <p>
             MHA、GQA、MQA 改变的是 H<sub>KV</sub>。量化改变的是 b。淘汰改变的是实际保留的
             T。分页主要减少空闲浪费，前缀共享减少重复物理副本。它们可以组合，但需要兼容的模型结构和内核。<strong
-              >把已训练 MHA 的头数改成 1，并不是一个等价的推理开关。</strong
+              >将已训练的 MHA 模型转换为 MQA，通常需要调整 KV 投影并继续训练。</strong
             ><a class="cite" href="#ref-P03">[P03]</a>
           </p>
         </section>
@@ -350,8 +349,8 @@
             </table>
           </div>
           <p>
-            FlashAttention 解决计算过程中的 IO，PagedAttention 解决持久缓存的分配问题。两者均不意味着历史 K/V
-            消失。连续批处理还需要把不同长度、不同进度的请求合并执行。<a class="cite" href="#ref-P04">[P04]</a>
+            FlashAttention 解决计算过程中的 IO，PagedAttention 解决持久缓存的分配问题。标准缓存解码需要持续保存历史
+            K/V。连续批处理还需要把不同长度、不同进度的请求合并执行。<a class="cite" href="#ref-P04">[P04]</a>
             <a class="cite" href="#ref-P05">[P05]</a> <a class="cite" href="#ref-W08">[W08]</a>
           </p>
           <div class="lab">
@@ -451,7 +450,7 @@
             </div>
             <p class="lab-note">
               这里只量化 K，V 和 Query 固定。合成数据刻意让某一通道持续偏大，帮助观察共享尺度的影响。输出误差由实际 softmax attention
-              计算，不是模型准确率，MSE 也不能代替任务质量。颜色使用同一个数值范围，数字支持键盘聚焦。
+              计算，衡量这组数据上的数值差异。模型任务质量需要单独评估。颜色使用同一个数值范围，数字支持键盘聚焦。
             </p>
           </div>
           <p>
@@ -466,7 +465,7 @@
                 节省 HBM 带宽可能有利，但量化、反量化、额外元数据、非整齐的混合精度分组和 CPU/GPU 传输也有成本。需要同时比较 KV 实际字节数、首 token
                 延迟（TTFT）、每 token 延迟（TPOT）、吞吐量及任务质量，并保持模型、请求长度和 batch 条件可比。
               </p>
-              <p>量化只保存近似值。单独把一个 INT4 数值转换成 FP16 容器，不会恢复已经丢失的信息。想恢复更高精度，需要额外副本、残差或重计算。</p>
+              <p>量化保存原始数值的近似表示。恢复更高精度需要额外副本、残差或从原始输入重新计算。</p>
             </div>
           </details>
         </section>
@@ -490,18 +489,11 @@
           </p>
           <ol class="method-steps">
             <li><b>划分 region</b><span>按事件与存储块组织历史 KV，决策发生在事件边界或检查点。</span></li>
+            <li><b>预测两个信号</b><span>π 表示下一阶段显著 attention 的预测分数，d 表示降到低精度后损害超过阈值的预测分数。</span></li>
             <li>
-              <b>预测两个信号</b
-              ><span>π 表示下一阶段显著 attention 的预测分数，d 表示降到低精度后损害超过阈值的预测分数。d 不是实测任务准确率损失。</span>
+              <b>按预算分配</b><span>采用 s = πd 作为排序替代指标，考虑实际增加的字节成本 Δc，以 ρ = s / Δc 为预算分配提供启发式排序依据。</span>
             </li>
-            <li>
-              <b>按预算分配</b
-              ><span>采用 s = πd 的排序替代指标，考虑实际增加的字节成本 Δc，以 ρ = s / Δc 排序。乘积不等于经过证明的联合概率或最优收益。</span>
-            </li>
-            <li>
-              <b>保留恢复所需信息</b
-              ><span>GPU 保留低比特基础表示，主机保留残差。重要区域加载残差，恢复近似高精度表示。较高精度不等于无损 BF16。</span>
-            </li>
+            <li><b>保留恢复所需信息</b><span>GPU 保留低比特基础表示，主机保留残差。重要区域加载残差，恢复近似高精度表示。</span></li>
           </ol>
           <div class="lab">
             <div class="lab-top">
@@ -509,7 +501,7 @@
                 <span class="lab-tag purple">实验 E</span>
                 <h3>历史区域的重要性会回来</h3>
               </div>
-              <span class="badge">教学模拟 · 不运行论文预测器</span>
+              <span class="badge">合成数据 · 精度分配模拟</span>
             </div>
             <div class="toolbar">
               <label
@@ -551,13 +543,10 @@
             <details>
               <summary>这个模拟做了哪些简化？</summary>
               <div class="detail-body">
+                <p>6 个等长区域提前存在，π、d 使用人为设置的教学数据。各区域升级字节数相同，故按 πd 排序等价于按 πd/Δc 排序。</p>
                 <p>
-                  6 个等长区域提前存在，π、d 是人为设置的教学数据，不是训练出来的预测器，也不是论文实验记录。各区域升级字节数相同，故按 πd
-                  排序等价于按 πd/Δc 排序。
-                </p>
-                <p>
-                  假设基础表示为 4 bit，残差额外占 4 bit，每个主机区域均保留该残差。忽略
-                  scale、zero-point、块对齐、近期窗口和传输调度。实际论文使用真实增量字节数，并将主机容量和传输成本独立计入系统开销。上面的百分比是模拟的容量比例，不能用作论文性能数字。
+                  假设基础表示为 4 bit，残差额外占 4 bit，每个主机区域均保留该残差。容量计算采用基础表示与残差的理想载荷。实际部署还需计入
+                  scale、zero-point、块对齐、近期窗口和传输调度。论文使用真实增量字节数，并将主机容量和传输成本独立计入系统开销。上面的百分比表示这些简化假设下的容量比例。
                 </p>
               </div>
             </details>
@@ -570,7 +559,7 @@
             </article>
             <article>
               <h4>“可恢复”恢复到哪里？</h4>
-              <p>对照基础表示、残差构造和近似高比特表示。把位宽变大本身不能还原丢失内容。</p>
+              <p>对照基础表示、残差构造和近似高比特表示，关注残差如何补充低比特表示中的信息。</p>
             </article>
             <article>
               <h4>省 GPU 后花了什么？</h4>
@@ -578,7 +567,7 @@
             </article>
             <article>
               <h4>比较是否公平？</h4>
-              <p>看实际 KV 字节预算和 batch。论文的低比特基线也可能比 DynamicKV 更快，不宜把质量提升直接写成全面加速。</p>
+              <p>看实际 KV 字节预算和 batch，分别比较任务质量、延迟和吞吐量，并关注低比特基线的速度。</p>
             </article>
           </div>
           <p>
@@ -593,7 +582,7 @@
             <span class="chapter-number">07</span>
             <div>
               <p class="eyebrow">EXPERIMENT / PREFIX REUSE</p>
-              <h2>相同文字，不一定是相同缓存</h2>
+              <h2>缓存复用依赖完整上下文</h2>
             </div>
           </div>
           <p>
@@ -606,7 +595,7 @@
                 <span class="lab-tag">实验 F</span>
                 <h3>寻找最长公共前缀</h3>
               </div>
-              <span class="badge">空格分词示意 · 非模型 tokenizer</span>
+              <span class="badge">按空格划分 token 的教学示意</span>
             </div>
             <div class="prefix-inputs">
               <label>请求 A<input id="prefix-a" type="text" value="You are a helpful assistant . Explain KV cache" maxlength="400" /></label
@@ -617,7 +606,7 @@
           </div>
           <p>
             SGLang 的 RadixAttention 管理可共享的前缀结构。HeMeR 将具身智能体的结构化记忆关联到 KV 区间，进一步处理内容改动和 adapter
-            切换。任意非前缀片段复用需要额外条件或近似处理，不能从“文本片段没变”推导“所有层的 KV 完全相同”。<a class="cite" href="#ref-P21">[P21]</a>
+            切换。任意非前缀片段复用需要额外条件或近似处理，其正确性取决于各层隐藏状态所依赖的上下文。<a class="cite" href="#ref-P21">[P21]</a>
             <a class="cite" href="#ref-P22">[P22]</a>
           </p>
           <details>
@@ -626,7 +615,7 @@
               <p>
                 至少需要考虑模型权重版本、adapter、位置编码配置、token IDs、attention
                 mask，以及多模态输入等上下文身份。实际系统可能只复用完整块。不同租户还可能通过缓存隔离策略限制共享。RoPE
-                的纯位置变换可以做位置校正，但不能自动撤销上文变化带来的隐藏状态变化。<a href="#ref-W07">[W07]</a>
+                的纯位置变换可以做位置校正，上文变化带来的隐藏状态变化则需要另行处理。<a href="#ref-W07">[W07]</a>
               </p>
             </div>
           </details>
@@ -646,7 +635,7 @@
           </p>
           <div class="reading-path">
             <b>第一轮 · 建立主线</b><span>P01 → P02 → P03 → P05 → P06 → P07 → P10 → P11</span>
-            <p>第二轮按兴趣选读淘汰、分页系统或跨请求复用。不要急着用某个 benchmark 的单一数字给所有方法排名。</p>
+            <p>第二轮按兴趣选读淘汰、分页系统或跨请求复用。比较方法时，结合任务质量、延迟、吞吐量和实际内存预算。</p>
           </div>
           <div class="reference-tools" id="references">
             <h3>参考文献 / References</h3>
@@ -670,8 +659,8 @@
           <div class="library-status"><span id="library-count" aria-live="polite"></span><span id="read-count"></span></div>
           <div id="resource-list" class="resource-list"></div>
           <p class="micro">
-            勾选阅读状态仅保存在当前浏览器。网页原始快照仅保存在本地资料库，公共页面提供原站链接与原创导读。论文状态截至 2026-12-07，arXiv
-            年份不等于正式发表年份。
+            勾选阅读状态保存在当前浏览器。网页原始快照保存在本地资料库，公共页面提供原站链接与原创导读。论文状态截至 2026-12-07，arXiv
+            条目记录预印本提交年份，会议条目记录对应会议年份。
           </p>
         </section>
 
@@ -700,28 +689,31 @@
               </div>
             </details>
             <details>
-              <summary>练习 2 · 如果把 4-bit 数据装进 FP16 数组，恢复精度了吗？</summary>
+              <summary>练习 2 · 从低比特缓存恢复更高精度，需要哪些信息？</summary>
               <div class="detail-body">
-                <p>没有。容器变大不会恢复量化时丢失的信息。需要保存残差、高精度副本，或从原始输入重新计算。这也是 DynamicKV 主机残差的意义。</p>
+                <p>需要保存残差、高精度副本，或从原始输入重新计算。DynamicKV 将残差保存在主机上，供需要更高精度的区域加载。</p>
               </div>
             </details>
             <details>
-              <summary>练习 3 · 开启 FlashAttention 后，KV Cache 可以关掉吗？</summary>
+              <summary>练习 3 · FlashAttention 与 KV Cache 分别优化什么？</summary>
               <div class="detail-body">
-                <p>二者负责不同问题。你可以关缓存并重算前缀，但 FlashAttention 本身不会提供跨步的历史 KV 状态。计算内核更高效不等于重复计算消失。</p>
+                <p>
+                  FlashAttention 优化 attention 的计算和内存访问，KV Cache 保存历史 K/V
+                  供后续解码步骤复用。两者配合可以同时改善单次计算效率和跨步骤复用。
+                </p>
               </div>
             </details>
             <details>
-              <summary>练习 4 · StreamingLLM 能一直生成，是否能回答很久以前的任意细节？</summary>
+              <summary>练习 4 · StreamingLLM 在流式生成中保留了哪些历史信息？</summary>
               <div class="detail-body">
-                <p>不能据此保证。持续流式生成不代表保存了全部历史。被淘汰内容需要其他记忆、检索或重计算机制才可能再次直接访问。</p>
+                <p>StreamingLLM 保留 attention sinks 和最近窗口。再次直接访问被淘汰的内容，需要额外的记忆、检索或重计算机制。</p>
               </div>
             </details>
           </div>
           <h3>下一步的实验记录应该包含什么</h3>
           <p>
             固定模型与精度，记录 prompt 长度、生成长度、batch、KV
-            实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀。只比较一个“压缩倍数”通常不足以说明系统收益。
+            实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀，结合这些指标评估系统收益。
           </p>
           <div class="closing">
             <span class="brand-mark" aria-hidden="true">K<span>/</span>V</span>

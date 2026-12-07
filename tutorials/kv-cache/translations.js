@@ -45,8 +45,6 @@ window.KV_TRANSLATIONS = {
   资料仓库: "source library",
   "KV Cache 保存的是": "A KV cache stores",
   "每一层、每个历史位置的 Key 和 Value 张量": "the Key and Value tensors at every past position in every layer",
-  "。它是与输入上下文相关的中间状态，不是模型权重，也不是存放文字的数据库。":
-    ". These are intermediate states tied to an input context, rather than model weights or a database of text.",
   "Query · 当前要找什么": "Query · What am I looking for?",
   "当前 token 的查询。下一步有新的 Query，旧 Query 通常无需缓存。":
     "The current token's query. The next step has a new Query, so old Queries usually do not need to be cached.",
@@ -69,13 +67,6 @@ window.KV_TRANSLATIONS = {
   "。GQA 中一组 Query 头共享一个 KV 头。实际内核可能按块或转置存储，不必物理连续地采用这个排列。":
     ". In GQA, a group of Query heads shares one KV head. Kernels may use blocked or transposed layouts, so the physical storage need not follow this exact order.",
   完整注意力通常写作: "Full attention is usually written as",
-  "，其中被屏蔽的位置加负无穷。把分数乘以 0 不会令 softmax 概率为 0。分块 prefill 时，mask 也必须正确包含已有前缀的偏移。":
-    ", with negative infinity added at masked positions. Multiplying a score by zero does not make its softmax probability zero. During chunked prefill, the mask must also account for the offset of the existing prefix.",
-  "本教程主要讨论 decoder 的因果 self-attention。encoder 的双向注意力、encoder-decoder 的 cross-attention、滑动窗口或混合架构需要分别分析。推理缓存也不等同于训练时的 activation checkpointing。":
-    "This tutorial focuses on causal decoder self-attention. Bidirectional encoder attention, encoder-decoder cross-attention, sliding windows, and hybrid architectures require separate analysis. Inference caching is also different from activation checkpointing during training.",
-  "“最初提出 KV Cache 的论文”怎么找？": "Which paper first introduced the KV cache?",
-  "目前核对的资料不足以把它归为单篇论文的独立发明。可靠的学习路径是先读 2017 年 Transformer 的架构与因果注意力，再读 2019 年 MQA 对增量解码、K/V 存储和带宽成本的明确分析，最后读 2023 年 GQA。不要把“架构源头”直接写成“KV Cache 首次提出”。":
-    "The sources checked here do not establish one paper as its sole invention. A reliable learning path starts with the 2017 Transformer's architecture and causal attention, then the 2019 MQA paper's explicit analysis of incremental decoding, K/V storage, and bandwidth, followed by GQA in 2023. The origin of the architecture should not be presented as a verified first invention of the KV cache.",
   "Q/K/V 与因果依赖": "Q/K/V and causal dependencies",
   "增量解码的 KV 带宽": "KV bandwidth in incremental decoding",
   "共享 KV 头的折中": "The tradeoff of sharing KV heads",
@@ -86,7 +77,6 @@ window.KV_TRANSLATIONS = {
   "，缓存省下的是重复计算。": ". Caching saves repeated computation.",
   "实验 A": "EXPERIMENT A",
   一步一步看缓存增长: "Watch the cache grow, step by step",
-  "单层单头示意 · 非模型输出": "One layer, one head · Illustration only",
   上一步: "Previous",
   下一步: "Next",
   自动播放: "Play",
@@ -107,8 +97,6 @@ window.KV_TRANSLATIONS = {
   "令当前长度为 t。朴素的全前缀重算要处理 t 个位置，其因果 attention 有 t(t+1)/2 个有效配对。单步缓存解码只有当前 Query，配对数为 t。线性投影、FFN 等也只需处理新位置。":
     "Let the current length be t. Naive full-prefix recomputation processes t positions with t(t+1)/2 valid causal attention pairs. A cached decoding step uses only the current Query and has t pairs. Linear projections and FFNs also process only the new position.",
   "为什么仍会越生成越慢？": "Why can generation still slow down?",
-  "缓存解码仍需扫描增长中的历史。生成到总长度 T 时，纯 attention 的累计计算仍是 O(T²)，不是 O(T)。上面计数不包含投影维度、FFN、通信和内核开销，不能直接当作端到端加速倍数。":
-    "Cached decoding still scans a growing history. Up to total length T, cumulative attention computation remains O(T²), rather than O(T). The counts above omit projection dimensions, FFNs, communication, and kernel overhead, so they are not end-to-end speedup factors.",
   "你的 KV Cache 到底有多大？": "How large is your KV cache?",
   "标准同构 decoder 的未分片 KV 数据载荷，可以用一个乘法式估算。这里的 T 是":
     "For a standard homogeneous decoder, unsharded KV payload can be estimated with one product. Here, T is",
@@ -133,12 +121,9 @@ window.KV_TRANSLATIONS = {
   "缓存长度 T": "Cached length T",
   "KV 总容量估算": "Estimated KV capacity",
   缓存容量随上下文长度线性增长: "Cache capacity grows linearly with context length",
-  "计算器不包含模型权重、激活、工作区、CUDA graph、通信 buffer 或真实 allocator 浪费。低比特方案还可能保留 scale、zero-point、离群值和高精度窗口。多 GPU 部署要看实际 KV 分片或复制方式，不能总是直接除以 GPU 数。":
-    "This calculator excludes model weights, activations, workspaces, CUDA graphs, communication buffers, and actual allocator waste. Low-bit methods may also store scales, zero-points, outliers, and high-precision windows. Multi-GPU deployments depend on how K/V are sharded or replicated, so dividing by the GPU count is not always valid.",
   "MHA、GQA、MQA 改变的是 H": "MHA, GQA, and MQA change H",
   "。量化改变的是 b。淘汰改变的是实际保留的 T。分页主要减少空闲浪费，前缀共享减少重复物理副本。它们可以组合，但需要兼容的模型结构和内核。":
     ". Quantization changes b. Eviction changes the retained T. Paging mainly reduces unused capacity, while prefix sharing reduces duplicate physical copies. These techniques can be combined when model architectures and kernels are compatible.",
-  "把已训练 MHA 的头数改成 1，并不是一个等价的推理开关。": "Changing a trained MHA model to one KV head is not an equivalent inference switch.",
   "缓存之外，还有内存管理": "Caching also needs memory management",
   技术: "Technique",
   主要改变什么: "What does it change?",
@@ -154,8 +139,6 @@ window.KV_TRANSLATIONS = {
   一般引入近似或信息损失: "Usually introduces approximation or information loss",
   "KV 所在设备及迁移时间": "Where KV resides and when it moves",
   "完整搬运可以，需承担传输开销": "Full transfers can preserve it, with transfer overhead",
-  "FlashAttention 解决计算过程中的 IO，PagedAttention 解决持久缓存的分配问题。两者均不意味着历史 K/V 消失。连续批处理还需要把不同长度、不同进度的请求合并执行。":
-    "FlashAttention addresses IO during computation, while PagedAttention manages persistent cache allocation. Neither makes historical K/V disappear. Continuous batching must also combine requests of different lengths and at different stages.",
   "实验 C": "EXPERIMENT C",
   "固定预留，还是按块分配？": "Reserve fixed capacity or allocate blocks?",
   "4 条请求 · 简化 allocator": "4 requests · Simplified allocator",
@@ -189,15 +172,11 @@ window.KV_TRANSLATIONS = {
   "元素均方误差 MSE": "Elementwise mean squared error",
   "固定 Query 下的输出相对误差": "Relative output error for a fixed Query",
   "理想载荷 / FP16": "Ideal payload / FP16",
-  "这里只量化 K，V 和 Query 固定。合成数据刻意让某一通道持续偏大，帮助观察共享尺度的影响。输出误差由实际 softmax attention 计算，不是模型准确率，MSE 也不能代替任务质量。颜色使用同一个数值范围，数字支持键盘聚焦。":
-    "Only K is quantized here. V and Query are fixed. The synthetic data deliberately makes one channel consistently large to expose the effect of shared scales. Output error is computed from actual softmax attention, not model accuracy. MSE is not a substitute for task quality. Both heatmaps share a color range, and cells can receive keyboard focus.",
   "KIVI 的关键发现是 K 与 V 的离群值结构不同，因此分别采用按通道与按 token 的粒度，并保留近期高精度部分以适配流式更新。MiKV 将重要 token 与低重要性 token 分配到不同精度。KVQuant、ChanMix 进一步研究表示、离群值和通道敏感性。":
     "KIVI finds different outlier structures in K and V, using per-channel Keys and per-token Values with a recent high-precision residual window for streaming updates. MiKV assigns different precision to tokens of different importance. KVQuant and ChanMix further study representations, outliers, and channel sensitivity.",
   "为什么更少 bits 不一定更快？": "Why do fewer bits not always mean faster inference?",
   "节省 HBM 带宽可能有利，但量化、反量化、额外元数据、非整齐的混合精度分组和 CPU/GPU 传输也有成本。需要同时比较 KV 实际字节数、首 token 延迟（TTFT）、每 token 延迟（TPOT）、吞吐量及任务质量，并保持模型、请求长度和 batch 条件可比。":
     "Lower HBM traffic can help, but quantization, dequantization, metadata, irregular mixed-precision groups, and CPU/GPU transfers all have costs. Compare actual KV bytes, time to first token (TTFT), time per output token (TPOT), throughput, and task quality under comparable models, request lengths, and batch conditions.",
-  "量化只保存近似值。单独把一个 INT4 数值转换成 FP16 容器，不会恢复已经丢失的信息。想恢复更高精度，需要额外副本、残差或重计算。":
-    "Quantization retains approximate values. Casting an INT4 value to an FP16 container does not recover discarded information. Higher-precision recovery requires an additional copy, a residual, or recomputation.",
   "DynamicKV：精度可以回来": "DynamicKV: precision can return",
   "原文与阅读问题 [P11]": "Paper and reading questions [P11]",
   "是的，DynamicKV 属于 KV Cache 量化与动态混合精度管理。": "DynamicKV studies KV cache quantization and dynamic mixed-precision allocation.",
@@ -207,17 +186,10 @@ window.KV_TRANSLATIONS = {
   "按事件与存储块组织历史 KV，决策发生在事件边界或检查点。":
     "Organize historical K/V by events and storage blocks. Make decisions at event boundaries or checkpoints.",
   预测两个信号: "Predict two signals",
-  "π 表示下一阶段显著 attention 的预测分数，d 表示降到低精度后损害超过阈值的预测分数。d 不是实测任务准确率损失。":
-    "π scores significant attention in the next interval. d scores damage exceeding a threshold after demotion to low precision. d is not a measured task-accuracy loss.",
   按预算分配: "Allocate within a budget",
-  "采用 s = πd 的排序替代指标，考虑实际增加的字节成本 Δc，以 ρ = s / Δc 排序。乘积不等于经过证明的联合概率或最优收益。":
-    "Use s = πd as a ranking surrogate and account for the incremental byte cost Δc through ρ = s / Δc. The product is not a proven joint probability or an optimal benefit estimate.",
   保留恢复所需信息: "Keep recovery information",
-  "GPU 保留低比特基础表示，主机保留残差。重要区域加载残差，恢复近似高精度表示。较高精度不等于无损 BF16。":
-    "Store a low-bit base on the GPU and residuals on the host. Important regions load residuals to recover an approximate higher-precision representation. Higher precision does not imply lossless BF16 recovery.",
   "实验 E": "EXPERIMENT E",
   历史区域的重要性会回来: "A historical region can become important again",
-  "教学模拟 · 不运行论文预测器": "Teaching simulation · No trained predictor",
   可升级的区域数: "Regions allowed to upgrade",
   排序信号: "Ranking signal",
   "π × d · 联合排序": "π × d · Combined ranking",
@@ -231,47 +203,31 @@ window.KV_TRANSLATIONS = {
   "模拟主机残差 / 全 FP16": "Simulated host residuals / Full FP16",
   "相对前一阶段的升级 / 降级": "Upgrades / Downgrades from the previous phase",
   "这个模拟做了哪些简化？": "What does this simulation simplify?",
-  "6 个等长区域提前存在，π、d 是人为设置的教学数据，不是训练出来的预测器，也不是论文实验记录。各区域升级字节数相同，故按 πd 排序等价于按 πd/Δc 排序。":
-    "Six equal-sized regions exist in advance. π and d are hand-set teaching scores, not trained predictions or paper experiment traces. Every upgrade costs the same number of bytes, so ranking by πd is equivalent to ranking by πd/Δc.",
-  "假设基础表示为 4 bit，残差额外占 4 bit，每个主机区域均保留该残差。忽略 scale、zero-point、块对齐、近期窗口和传输调度。实际论文使用真实增量字节数，并将主机容量和传输成本独立计入系统开销。上面的百分比是模拟的容量比例，不能用作论文性能数字。":
-    "The simulation assumes a 4-bit base plus a 4-bit residual, with a residual retained on the host for every region. It ignores scales, zero-points, block alignment, recent windows, and transfer scheduling. The paper uses actual incremental bytes and accounts separately for host capacity and transfer costs. These percentages are illustrative capacity ratios, not paper performance results.",
   "读原文时，重点检查这四件事": "Four questions to check in the paper",
   "预测是否偷看未来？": "Does prediction peek into the future?",
   "论文用离线后续区间构造标签，在线只使用过去已完成区间的特征。需要区分训练监督与在线输入。":
     "Offline future intervals provide training labels, while online inputs use features from completed past intervals. Distinguish supervision from inference-time inputs.",
   "“可恢复”恢复到哪里？": "What exactly is recoverable?",
-  "对照基础表示、残差构造和近似高比特表示。把位宽变大本身不能还原丢失内容。":
-    "Compare the base, residual construction, and approximate higher-bit representation. Increasing a datatype's width alone cannot restore lost information.",
   "省 GPU 后花了什么？": "What costs replace the saved GPU memory?",
   "检查主机残差容量、PCIe 传输、预测器和 attention 统计开销，以及真实吞吐。":
     "Check host residual capacity, PCIe traffic, predictor and attention-statistics overhead, and measured throughput.",
   "比较是否公平？": "Are the comparisons fair?",
-  "看实际 KV 字节预算和 batch。论文的低比特基线也可能比 DynamicKV 更快，不宜把质量提升直接写成全面加速。":
-    "Check actual KV byte budgets and batch sizes. Low-bit baselines can also be faster than DynamicKV. Better quality should not be described as a universal speedup.",
   建议按: "Read",
   "的顺序读，再用": "in that order. Then use",
   和: "and",
   "检查“预测”“可恢复”“混合策略”分别解决的问题。详细依据见 DynamicKV §4、§5 和附录，稿件仍处于评审阶段。":
     "to distinguish prediction, recoverability, and hybrid strategies. See DynamicKV Sections 4–5 and the appendix for the detailed evidence. The manuscript is still under review.",
-  "相同文字，不一定是相同缓存": "Identical text does not guarantee identical cached states",
   "一个 token 的 K/V 包含它之前的上下文影响。两个请求共享完全相同的前缀时，可以复用兼容的前缀状态。若中途改了一个 token，后面即使文字相同，其隐藏表示一般也会改变。":
     "A token's K/V reflects the context before it. Requests with an identical prefix can reuse compatible prefix states. If one token changes midway, subsequent hidden states generally change even when their text is identical.",
   "实验 F": "EXPERIMENT F",
   寻找最长公共前缀: "Find the longest common prefix",
-  "空格分词示意 · 非模型 tokenizer": "Whitespace tokens · Not a model tokenizer",
   "请求 A": "Request A",
   "请求 B": "Request B",
-  "SGLang 的 RadixAttention 管理可共享的前缀结构。HeMeR 将具身智能体的结构化记忆关联到 KV 区间，进一步处理内容改动和 adapter 切换。任意非前缀片段复用需要额外条件或近似处理，不能从“文本片段没变”推导“所有层的 KV 完全相同”。":
-    "SGLang's RadixAttention manages shareable prefixes. HeMeR connects structured memories of embodied agents to KV spans and handles content edits and adapter switches. Reusing arbitrary non-prefix spans requires additional conditions or approximation. Unchanged text alone does not imply identical K/V in every layer.",
   "前缀匹配之外，还要匹配什么？": "What must match beyond the prefix?",
-  "至少需要考虑模型权重版本、adapter、位置编码配置、token IDs、attention mask，以及多模态输入等上下文身份。实际系统可能只复用完整块。不同租户还可能通过缓存隔离策略限制共享。RoPE 的纯位置变换可以做位置校正，但不能自动撤销上文变化带来的隐藏状态变化。":
-    "At least consider the model-weight version, adapter, positional encoding, token IDs, attention mask, and contextual identity such as multimodal inputs. Systems may reuse only complete blocks. Cache isolation may also restrict sharing across tenants. A pure RoPE position shift can be corrected, but it cannot automatically undo hidden-state changes caused by a different preceding context.",
   带着问题读论文: "Read papers with a question in mind",
   "22 篇论文按问题分类，保留会议与年份。P 表示论文，W 表示网页资料。“DynamicKV 引用”对应本次下载稿件的参考文献。每条都有阅读问题、原文入口和本地归档路径。":
     "22 papers are grouped by topic with their venue and year. P labels papers, and W labels web resources. “Cited by DynamicKV” refers to the references of the archived manuscript. Entries include source metadata, original links, and reading guides. Paper entries also include a reading question.",
   "第一轮 · 建立主线": "FIRST PASS · Follow the main thread",
-  "第二轮按兴趣选读淘汰、分页系统或跨请求复用。不要急着用某个 benchmark 的单一数字给所有方法排名。":
-    "For a second pass, explore eviction, paged serving, or reuse across requests. A single benchmark number is not enough to rank all methods.",
   "搜索论文、年份或关键词": "Search papers, years, or keywords",
   "试试 KIVI、2026、复用…": "Try KIVI, 2026, reuse…",
   资料类型: "Resource type",
@@ -280,8 +236,6 @@ window.KV_TRANSLATIONS = {
   只看网页教程: "Web tutorials only",
   "只看 DynamicKV 引用": "Cited by DynamicKV only",
   按方向筛选: "Filter by topic",
-  "勾选阅读状态仅保存在当前浏览器。网页原始快照仅保存在本地资料库，公共页面提供原站链接与原创导读。论文状态截至 2026-12-07，arXiv 年份不等于正式发表年份。":
-    "Reading markers are saved only in this browser. Original webpage snapshots stay in the local archive. Public pages link to original sources and provide original reading guides. Paper status was checked as of 2026-12-07. An arXiv submission year is not necessarily a formal publication year.",
   用一个最小实验验证理解: "Verify your understanding with a minimal experiment",
   "先验证正确性，再测速度。下面的最小实现只用 Python 标准库，构造两层单头因果 attention，同时运行完整前缀与增量缓存两条路径。它检查输出一致性，也验证改动前缀后旧缓存为何失效。":
     "Check correctness before measuring speed. The example uses only the Python standard library to implement two-layer, single-head causal attention, comparing full-prefix computation with incremental caching. It checks output equality and demonstrates why editing a prefix invalidates the old cache.",
@@ -292,18 +246,7 @@ window.KV_TRANSLATIONS = {
     "Exercise 1 · 32 layers, 8 KV heads, dimension 128, 8192 tokens, FP16, B=1: how large?",
   "2 × 1 × 32 × 8192 × 8 × 128 × 2 bytes = 1,073,741,824 bytes，即 1 GiB。B=8 时是 8 GiB。不包括权重与其他开销。":
     "2 × 1 × 32 × 8192 × 8 × 128 × 2 bytes = 1,073,741,824 bytes, or 1 GiB. At B=8, it is 8 GiB. Model weights and other overhead are excluded.",
-  "练习 2 · 如果把 4-bit 数据装进 FP16 数组，恢复精度了吗？": "Exercise 2 · Does putting 4-bit values into an FP16 array recover precision?",
-  "没有。容器变大不会恢复量化时丢失的信息。需要保存残差、高精度副本，或从原始输入重新计算。这也是 DynamicKV 主机残差的意义。":
-    "No. A larger container cannot recover information discarded by quantization. You need residuals, a higher-precision copy, or recomputation from the original inputs. This is the purpose of DynamicKV's host residuals.",
-  "练习 3 · 开启 FlashAttention 后，KV Cache 可以关掉吗？": "Exercise 3 · Can enabling FlashAttention replace a KV cache?",
-  "二者负责不同问题。你可以关缓存并重算前缀，但 FlashAttention 本身不会提供跨步的历史 KV 状态。计算内核更高效不等于重复计算消失。":
-    "They address different problems. You may disable caching and recompute prefixes, but FlashAttention itself does not retain historical K/V across steps. A faster attention kernel does not eliminate repeated computation.",
-  "练习 4 · StreamingLLM 能一直生成，是否能回答很久以前的任意细节？": "Exercise 4 · Can StreamingLLM answer arbitrary details from the distant past?",
-  "不能据此保证。持续流式生成不代表保存了全部历史。被淘汰内容需要其他记忆、检索或重计算机制才可能再次直接访问。":
-    "Continuous streaming generation does not guarantee retention of the entire history. Direct access to evicted content may require a separate memory, retrieval, or recomputation mechanism.",
   下一步的实验记录应该包含什么: "What should your next experiment record?",
-  "固定模型与精度，记录 prompt 长度、生成长度、batch、KV 实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀。只比较一个“压缩倍数”通常不足以说明系统收益。":
-    "Fix the model and precision. Record prompt length, generated length, batch size, actual KV bytes, host memory, TTFT, TPOT, throughput, and task quality. For quantization and eviction, also record budgets, policies, kernel versions, and prefix reuse. A compression ratio alone rarely establishes system-level benefit.",
   "理解缓存，连接模型与系统。": "Understand the cache. Connect models and systems.",
   "下一次读 KV 论文时，先问它改变了哪个状态、节省了什么，又付出了什么。":
     "When reading your next KV paper, ask which state it changes, what it saves, and what it costs.",
@@ -314,4 +257,63 @@ window.KV_TRANSLATIONS = {
     "The [Pxx] and [Wxx] citations in the text link to the entries below. Author names and titles follow the original sources. Years and review status are distinguished. Web resources include access dates, and living documentation identifies its version scope.",
   "下载 BibTeX · 33 条": "Download BibTeX · 33 entries",
   下载完整参考文献: "Download all references",
+  "。这些中间状态与输入上下文相关，可在后续解码步骤中复用。":
+    ". These intermediate states depend on the input context and can be reused in subsequent decoding steps.",
+  "，其中被屏蔽的位置加负无穷，使对应的 softmax 概率为 0。分块 prefill 时，mask 也必须正确包含已有前缀的偏移。":
+    ", with negative infinity added at masked positions so their softmax probabilities become zero. During chunked prefill, the mask must also account for the offset of the existing prefix.",
+  "本教程主要讨论 decoder 的因果 self-attention。encoder 的双向注意力、encoder-decoder 的 cross-attention、滑动窗口或混合架构需要分别分析。":
+    "This tutorial focuses on causal decoder self-attention. Bidirectional encoder attention, encoder-decoder cross-attention, sliding windows, and hybrid architectures require separate analysis.",
+  "KV Cache 的技术脉络": "The development of KV caching",
+  "可以沿三篇论文理解这条技术脉络：2017 年 Transformer 提供 Q/K/V 与因果注意力的架构基础，2019 年 MQA 明确分析增量解码中的 K/V 存储和带宽成本，2023 年 GQA 进一步研究共享 KV 头的折中。":
+    "Three papers trace this development: the 2017 Transformer provides the architectural foundations of Q/K/V and causal attention, MQA in 2019 explicitly analyzes K/V storage and bandwidth in incremental decoding, and GQA in 2023 studies the tradeoff of sharing KV heads.",
+  单层单头示意: "One layer, one head · Illustration",
+  "缓存解码仍需扫描增长中的历史。生成到总长度 T 时，纯 attention 的累计计算是 O(T²)。上面的配对数衡量因果 attention 的计算规模。评估端到端速度还需计入投影维度、FFN、通信和内核开销。":
+    "Cached decoding scans a growing history. Up to total length T, cumulative attention computation is O(T²). The pair counts above measure the size of the causal attention computation. Evaluating end-to-end speed also requires projection dimensions, FFNs, communication, and kernel overhead.",
+  "计算器估算 K/V 数据载荷，并按指定百分比加入额外开销。评估完整显存需求时，还需计入模型权重、激活、工作区、CUDA graph、通信 buffer 和分配器开销。低比特方案可能保留 scale、zero-point、离群值和高精度窗口。多 GPU 部署应按实际 KV 分片或复制方式计算每张卡的容量。":
+    "The calculator estimates K/V payload and adds overhead at the specified percentage. Full memory planning also includes model weights, activations, workspaces, CUDA graphs, communication buffers, and allocator overhead. Low-bit methods may retain scales, zero-points, outliers, and high-precision windows. Per-GPU capacity depends on how K/V are sharded or replicated.",
+  "将已训练的 MHA 模型转换为 MQA，通常需要调整 KV 投影并继续训练。":
+    "Converting a trained MHA model to MQA typically requires adapting the KV projections and further training.",
+  "FlashAttention 解决计算过程中的 IO，PagedAttention 解决持久缓存的分配问题。标准缓存解码需要持续保存历史 K/V。连续批处理还需要把不同长度、不同进度的请求合并执行。":
+    "FlashAttention addresses IO during computation, while PagedAttention manages persistent cache allocation. Standard cached decoding retains historical K/V across steps. Continuous batching also combines requests of different lengths and at different stages.",
+  "这里只量化 K，V 和 Query 固定。合成数据刻意让某一通道持续偏大，帮助观察共享尺度的影响。输出误差由实际 softmax attention 计算，衡量这组数据上的数值差异。模型任务质量需要单独评估。颜色使用同一个数值范围，数字支持键盘聚焦。":
+    "Only K is quantized here. V and Query are fixed. The synthetic data makes one channel consistently large to expose the effect of shared scales. Output error is computed from actual softmax attention and measures the numerical difference for this data. Model task quality requires a separate evaluation. Both heatmaps share a color range, and cells can receive keyboard focus.",
+  "量化保存原始数值的近似表示。恢复更高精度需要额外副本、残差或从原始输入重新计算。":
+    "Quantization stores an approximation of the original values. Recovering higher precision requires an additional copy, residuals, or recomputation from the original inputs.",
+  "π 表示下一阶段显著 attention 的预测分数，d 表示降到低精度后损害超过阈值的预测分数。":
+    "π scores significant attention in the next interval. d scores damage exceeding a threshold after demotion to low precision.",
+  "采用 s = πd 作为排序替代指标，考虑实际增加的字节成本 Δc，以 ρ = s / Δc 为预算分配提供启发式排序依据。":
+    "Use s = πd as a ranking surrogate and account for the incremental byte cost Δc through ρ = s / Δc. This provides a heuristic ranking for budget allocation.",
+  "GPU 保留低比特基础表示，主机保留残差。重要区域加载残差，恢复近似高精度表示。":
+    "Store a low-bit base on the GPU and residuals on the host. Important regions load residuals to recover an approximate higher-precision representation.",
+  "合成数据 · 精度分配模拟": "Synthetic data · Precision allocation",
+  "6 个等长区域提前存在，π、d 使用人为设置的教学数据。各区域升级字节数相同，故按 πd 排序等价于按 πd/Δc 排序。":
+    "Six equal-sized regions exist in advance, with hand-set teaching scores for π and d. Every upgrade costs the same number of bytes, so ranking by πd is equivalent to ranking by πd/Δc.",
+  "假设基础表示为 4 bit，残差额外占 4 bit，每个主机区域均保留该残差。容量计算采用基础表示与残差的理想载荷。实际部署还需计入 scale、zero-point、块对齐、近期窗口和传输调度。论文使用真实增量字节数，并将主机容量和传输成本独立计入系统开销。上面的百分比表示这些简化假设下的容量比例。":
+    "The simulation assumes a 4-bit base plus a 4-bit residual, with a residual retained on the host for every region. Capacity is calculated from the ideal base and residual payloads. Actual deployment also accounts for scales, zero-points, block alignment, recent windows, and transfer scheduling. The paper uses actual incremental bytes and accounts separately for host capacity and transfer costs. The percentages above express capacity ratios under these simplified assumptions.",
+  "对照基础表示、残差构造和近似高比特表示，关注残差如何补充低比特表示中的信息。":
+    "Compare the base, residual construction, and approximate higher-bit representation. Trace how residuals supplement the information in the low-bit base.",
+  "看实际 KV 字节预算和 batch，分别比较任务质量、延迟和吞吐量，并关注低比特基线的速度。":
+    "Check actual KV byte budgets and batch sizes. Compare task quality, latency, and throughput separately, including the speed of low-bit baselines.",
+  缓存复用依赖完整上下文: "Cache reuse depends on the full context",
+  "按空格划分 token 的教学示意": "Illustration with whitespace tokens",
+  "SGLang 的 RadixAttention 管理可共享的前缀结构。HeMeR 将具身智能体的结构化记忆关联到 KV 区间，进一步处理内容改动和 adapter 切换。任意非前缀片段复用需要额外条件或近似处理，其正确性取决于各层隐藏状态所依赖的上下文。":
+    "SGLang's RadixAttention manages shareable prefixes. HeMeR connects structured memories of embodied agents to KV spans and handles content edits and adapter switches. Reusing arbitrary non-prefix spans requires additional conditions or approximation. Correctness depends on the context underlying each layer's hidden states.",
+  "至少需要考虑模型权重版本、adapter、位置编码配置、token IDs、attention mask，以及多模态输入等上下文身份。实际系统可能只复用完整块。不同租户还可能通过缓存隔离策略限制共享。RoPE 的纯位置变换可以做位置校正，上文变化带来的隐藏状态变化则需要另行处理。":
+    "At least consider the model-weight version, adapter, positional encoding, token IDs, attention mask, and contextual identity such as multimodal inputs. Systems may reuse only complete blocks. Cache isolation may also restrict sharing across tenants. A pure RoPE position shift can be corrected. Hidden-state changes caused by a different preceding context require separate handling.",
+  "第二轮按兴趣选读淘汰、分页系统或跨请求复用。比较方法时，结合任务质量、延迟、吞吐量和实际内存预算。":
+    "For a second pass, explore eviction, paged serving, or reuse across requests. Compare methods using task quality, latency, throughput, and actual memory budgets.",
+  "勾选阅读状态保存在当前浏览器。网页原始快照保存在本地资料库，公共页面提供原站链接与原创导读。论文状态截至 2026-12-07，arXiv 条目记录预印本提交年份，会议条目记录对应会议年份。":
+    "Reading markers are saved in this browser. Original webpage snapshots stay in the local archive. Public pages link to original sources and provide original reading guides. Paper status was checked as of 2026-12-07. arXiv entries record preprint submission years, and conference entries record the corresponding conference years.",
+  "练习 2 · 从低比特缓存恢复更高精度，需要哪些信息？": "Exercise 2 · What information is needed to recover higher precision from a low-bit cache?",
+  "需要保存残差、高精度副本，或从原始输入重新计算。DynamicKV 将残差保存在主机上，供需要更高精度的区域加载。":
+    "Higher-precision recovery requires residuals, a higher-precision copy, or recomputation from the original inputs. DynamicKV retains residuals on the host for regions that need higher precision.",
+  "练习 3 · FlashAttention 与 KV Cache 分别优化什么？": "Exercise 3 · What do FlashAttention and KV caching each optimize?",
+  "FlashAttention 优化 attention 的计算和内存访问，KV Cache 保存历史 K/V 供后续解码步骤复用。两者配合可以同时改善单次计算效率和跨步骤复用。":
+    "FlashAttention optimizes attention computation and memory access. KV caching retains historical K/V for subsequent decoding steps. Together, they improve the efficiency of each computation and reuse across steps.",
+  "练习 4 · StreamingLLM 在流式生成中保留了哪些历史信息？":
+    "Exercise 4 · Which historical states does StreamingLLM retain during streaming generation?",
+  "StreamingLLM 保留 attention sinks 和最近窗口。再次直接访问被淘汰的内容，需要额外的记忆、检索或重计算机制。":
+    "StreamingLLM retains attention sinks and a recent window. Direct access to evicted content requires an additional memory, retrieval, or recomputation mechanism.",
+  "固定模型与精度，记录 prompt 长度、生成长度、batch、KV 实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀，结合这些指标评估系统收益。":
+    "Fix the model and precision. Record prompt length, generated length, batch size, actual KV bytes, host memory, TTFT, TPOT, throughput, and task quality. For quantization and eviction, also record budgets, policies, kernel versions, and prefix reuse. Evaluate system benefits using these measures together.",
 };
