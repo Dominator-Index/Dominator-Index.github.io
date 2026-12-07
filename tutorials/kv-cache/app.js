@@ -93,7 +93,7 @@
     $("decode-pairs").textContent = s.pairs;
     $("decode-explanation").textContent =
       step === 0
-        ? "Prefill 建立 4 个位置的状态。最后一个位置的输出预测下一个 token，该 token 的 K/V 将在下一次 forward 中写入。"
+        ? "图中展示一层的一个头。Prefill 建立 4 个位置的状态。最后一个位置的输出预测下一个 token，该 token 的 K/V 将在下一次 forward 中写入。"
         : cached
           ? `当前输入第 ${s.length} 个 token，只计算该位置各层的 Q/K/V。历史 ${s.length - 1} 个位置的 K/V 直接复用，用当前 Query 读取全部 ${
               s.length

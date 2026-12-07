@@ -173,7 +173,7 @@
                 <span class="lab-tag">实验 A</span>
                 <h3>一步一步看缓存增长</h3>
               </div>
-              <span class="badge">结构示意 · 非真实模型输出</span>
+              <span class="badge">单层单头示意 · 非模型输出</span>
             </div>
             <div class="toolbar">
               <button id="decode-prev" class="button secondary">上一步</button><button id="decode-next" class="button primary">下一步</button
@@ -201,7 +201,7 @@
             </div>
             <div class="metric-row" aria-live="polite">
               <div><span>本步处理位置数</span><strong id="decode-new">4</strong></div>
-              <div><span>每层持久保存的 K/V 向量数</span><strong id="decode-stored">8</strong></div>
+              <div><span>本层本头持久保存的 K/V 向量数</span><strong id="decode-stored">8</strong></div>
               <div><span>本步有效 Q·K 配对数</span><strong id="decode-pairs">10</strong></div>
             </div>
             <p id="decode-explanation" class="lab-note"></p>
