@@ -10,11 +10,13 @@
     <title>Prefill 专题 · KV Cache Lab</title>
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="attention-matrix.css" />
     <link rel="stylesheet" href="prefill.css" />
     <script defer src="resources.js"></script>
     <script defer src="translations.js"></script>
     <script defer src="prefill-translations.js"></script>
     <script defer src="i18n.js"></script>
+    <script defer src="attention-matrix.js"></script>
     <script defer src="prefill.js"></script>
   </head>
   <body>
@@ -126,7 +128,7 @@
               </div>
               <div>
                 <h4>最近一次 forward 的 attention</h4>
-                <div id="pf-attention" class="attention-grid" role="img"></div>
+                <div id="pf-attention" class="attention-view" role="group"></div>
                 <p id="pf-attention-note" class="micro"></p>
               </div>
             </div>

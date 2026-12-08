@@ -82,16 +82,11 @@
       )
       .join("");
     const grid = $("attention-grid");
-    grid.style.gridTemplateColumns = "repeat(" + s.length + ",1fr)";
-    grid.innerHTML = Array.from({ length: s.length }, (_, r) =>
-      Array.from(
-        { length: s.length },
-        (_, c) =>
-          `<span class="attention-cell ${
-            c > r ? "" : !cached || step === 0 ? "recomputed" : r === s.length - 1 ? "visible" : "inactive"
-          }" title="Query ${r + 1} / Key ${c + 1}${c > r ? t("：因果 mask 屏蔽", ": blocked by the causal mask") : ""}"></span>`
-      ).join("")
-    ).join("");
+    window.KVAttentionMatrix.render(grid, {
+      size: s.length,
+      stageKey: `${step}:${cached}`,
+      rowState: (row) => (!cached || step === 0 ? "recomputed" : row === s.length - 1 ? "visible" : "inactive"),
+    });
     grid.setAttribute(
       "aria-label",
       t(
@@ -102,12 +97,12 @@
     $("attention-caption").textContent =
       cached && step > 0
         ? t(
-            "只有最后一行参与本步计算。旧行不重算，上三角被因果 mask 屏蔽。",
-            "Only the final row is computed in this step. Old rows are not recomputed. The causal mask blocks the upper triangle."
+            "本步计算最后一行：当前 qₜ 与 k₁…kₜ 分别计算 score，再沿该行做 softmax 得到 αₜ,ⱼ。浅色行展示先前位置，上三角由因果 mask 屏蔽。",
+            "This step computes the final row: current qₜ scores k₁…kₜ, then row-wise softmax produces αₜ,ⱼ. Pale rows show earlier positions; the causal mask blocks the upper triangle."
           )
         : t(
-            "处理全部已有位置的因果 attention。每行只能看见自身及之前的位置。",
-            "Compute causal attention for every existing position. Each row can see only itself and earlier positions."
+            "处理全部已有位置的因果 attention。第 t 行用 qₜ 对 k₁…kₜ 逐个计算 score，再沿行做 softmax。格子 (t, j) 对应 qₜ 与 kⱼ 的配对。",
+            "Compute causal attention for every existing position. Row t scores k₁…kₜ using qₜ, then applies softmax along that row. Cell (t, j) pairs qₜ with kⱼ."
           );
     $("decode-new").textContent = s.positions;
     $("decode-stored").textContent = s.vectors;

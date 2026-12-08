@@ -14,6 +14,7 @@ The tutorial's JavaScript is excluded from the legacy Jekyll Uglifier pass in `_
 - `styles.css`: responsive layout, themes and print styles
 - `compute.js`: deterministic teaching calculations shared with validation
 - `app.js`: experiments, filters, citation navigation and local reading markers
+- `attention-matrix.js`, `attention-matrix.css`: shared labeled causal matrices for the main decoding experiment and Prefill walkthrough. Rows identify Queries, columns identify Keys, and cells switch between scaled dot-product scores and softmax weight symbols. Selecting a cell shows its score, row normalization, and Value aggregation.
 - `translations.js`: authored English translations keyed by normalized Chinese source text
 - `i18n.js`: text-node translation, language state, URL override, and accessible language switch
 - `resources.js`: generated reading library with original-source links
@@ -42,6 +43,8 @@ python -m http.server 8765
 ```
 
 Open `http://localhost:8765/tutorials/kv-cache/` for browser QA. Desktop (1440px) and mobile (390px) interactions, filtering, read-state persistence, HTML escaping and PDF printing were checked with Chromium on 2026-12-07.
+
+The labeled attention matrices were checked on 2026-12-08 across prefill/decode stages, cache settings, causal masks, Chinese/English switching, and viewport widths from 320 to 1440px.
 
 The DynamicKV experiment uses synthetic prediction scores and equal-sized regions to illustrate budget allocation and residual recovery. The memory calculator reports KV capacity under explicit assumptions. Full inference memory planning also includes model weights, workspaces, and allocator overhead. The historical overview follows the Transformer, MQA, and GQA papers.
 

@@ -41,18 +41,15 @@
     $("pf-logits").textContent = t(...logits[stage]);
     const size = stage >= 3 ? p + 1 : p;
     const grid = $("pf-attention");
-    grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
-    grid.innerHTML = Array.from({ length: size }, (_, row) =>
-      Array.from({ length: size }, (_, col) => {
-        const visible = col <= row && stage > 0;
-        const active = visible && (stage < 3 || row === size - 1);
-        return `<span class="attention-cell ${active ? "visible" : visible ? "inactive" : ""}" title="Q${row + 1} / K${col + 1}"></span>`;
-      }).join("")
-    ).join("");
+    window.KVAttentionMatrix.render(grid, {
+      size,
+      stageKey: `${p}:${stage}`,
+      rowState: (row) => (stage === 0 ? "pending" : stage < 3 || row === size - 1 ? "visible" : "inactive"),
+    });
     const pairs = stage === 0 ? 0 : stage < 3 ? (p * (p + 1)) / 2 : p + 1;
     const description = t(
-      `行是 Query，列是 Key。最近一次 forward 有 ${pairs} 个有效配对。深色表示该次计算的位置。`,
-      `Rows are Queries, columns are Keys. The most recent forward has ${pairs} valid pairs. Dark cells mark positions computed in that forward.`
+      `行是 Query，列是 Key。最近一次 forward 有 ${pairs} 个有效配对。彩色格子表示该次计算的位置。每格对应 qₜ 与 kⱼ 的配对，可切换查看 score 和 α。`,
+      `Rows are Queries, columns are Keys. The most recent forward has ${pairs} valid pairs. Colored cells mark positions computed in that forward. Each cell pairs qₜ with kⱼ; switch between score and α labels.`
     );
     grid.setAttribute("aria-label", description);
     $("pf-attention-note").textContent = description;

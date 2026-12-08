@@ -8,10 +8,12 @@
     <title>KV Cache Lab · Zhuoli Ouyang</title>
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="attention-matrix.css" />
     <script defer src="compute.js"></script>
     <script defer src="resources.js"></script>
     <script defer src="translations.js"></script>
     <script defer src="i18n.js"></script>
+    <script defer src="attention-matrix.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -209,7 +211,7 @@
               </div>
               <div>
                 <h4>本步 attention 的可见位置</h4>
-                <div id="attention-grid" class="attention-grid" role="img" aria-label="因果注意力矩阵"></div>
+                <div id="attention-grid" class="attention-view" role="group" aria-label="因果注意力矩阵"></div>
                 <p class="micro" id="attention-caption"></p>
               </div>
             </div>
