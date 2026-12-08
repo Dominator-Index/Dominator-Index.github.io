@@ -30,3 +30,13 @@ Adjust token scores to see softmax weights and regional percentages change. A li
 [**Open the prefill deep dive**]({{ '/tutorials/kv-cache/prefill.html' | relative_url }})
 
 Follow a request through prompt processing, KV cache construction, first-token selection, and decoding. Two interactive walkthroughs show the cache state at each step and how chunked prefill works. Available in Chinese and English, with numbered references.
+
+## 02 · Parallelism Lab
+
+[**Open the interactive guide to DP, TP, PP, and EP**]({{ '/tutorials/parallelism/' | relative_url }})
+
+Assign 16 GPUs to parallel groups, inspect a pipeline one time slot at a time, and follow tokens through MoE expert routing. The guide connects the distributed-training blog series to pretraining, RL updates, rollout, and KV-cache placement, with version-specific evidence from technical reports.
+
+**中文 / English · 8 sections · 3 experiments · 11 references**
+
+[中文]({{ '/tutorials/parallelism/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/parallelism/?lang=en' | relative_url }}) · [Companion blog]({{ '/blog/2026/putting-dp-tp-pp-and-ep-together/' | relative_url }})

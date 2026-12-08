@@ -13,11 +13,13 @@ related_posts: false
 
 > Pipeline bubbles come from dependencies between stages and microbatches. This post derives the fraction $(p-1)/(m+p-1)$, explains how 1F1B reduces activation memory without changing the bubble, and identifies the costs that the formula omits. A roughly 60-line GPipe implementation on 4 GPUs matches the formula within 0.9% at $m{=}1$.
 
+**Interactive companion:** [change PP and microbatch counts in Parallelism Lab](/tutorials/parallelism/#pipeline), then [see PP combined with DP and TP](/tutorials/parallelism/#mesh).
+
 ## 1. Pipeline stages perform different parts of the model
 
 In DP, TP, SP and CP, every GPU performs the same type of operation on different data or tensor slices. Pipeline parallelism (PP) instead assigns **different layers** to different GPUs. The model is divided by depth into $p$ stages, and point-to-point sends and receives transfer activations and gradients across stage boundaries.
 
-PP has relatively low communication volume. At each boundary and for each microbatch, it sends one $[b_{mb} \times h]$ activation forward and the corresponding gradient backward. These transfers are **point-to-point rather than collective and do not scale with parameter count**. PP is therefore less sensitive to interconnect bandwidth than TP and is often placed across nodes.
+For a Transformer boundary, each microbatch typically sends an activation of logical shape $[b_{mb},s,h]$ forward and its gradient backward, before any additional tensor or sequence sharding. Here $b_{mb}$ counts sequences, $s$ is sequence length, and $h$ is hidden width. The experiment below flattens examples into rows, giving its simpler $[b_{rows},h]$ shape. Boundary communication follows activation size rather than the full model's parameter count. Its point-to-point pattern often makes PP attractive across nodes, while long sequences and network contention can still make transfers expensive.
 
 The trade-off is idle time between dependent stages. Stage 1 cannot begin a microbatch until stage 0 produces its activations, and stage 0 cannot begin its backward work until gradients return from later stages. This unavoidable idle region is the pipeline bubble.
 
@@ -44,7 +46,9 @@ The formula gives three direct conclusions:
 GPipe retains activations for all $m$ microbatches until backward begins, so activation memory is **O(m)**. This conflicts with the need for a large $m$. 1F1B, or one-forward-one-backward in PipeDream-Flush, changes the order of operations. After a warm-up of $p-s$ forward passes for stage $s$, each stage alternates between one forward and one ready backward operation, as shown in panel (c):
 
 - **The total schedule length is the same as GPipe**, so the bubble fraction is unchanged. Panels (b) and (c) contain the same number of idle cells.
-- At most $p$ microbatches are active at once, so **activation memory is O(p) rather than O(m)**. Increasing $m$ no longer increases the number of stored activation sets.
+- A stage retains activations for at most $O(p)$ microbatches, rather than $O(m)$, under this non-interleaved 1F1B schedule. Different stages have different warmup depths. For fixed $p$ and sufficiently many microbatches, increasing $m$ does not grow the number of retained activation sets.
+
+The activation bytes also depend on how many layers each stage owns. Fewer local layers and more in-flight microbatches can offset one another, so increasing PP does not guarantee a $1/PP$ reduction in peak activation memory.
 
 > More advanced schedules modify the same dependency grid. Interleaved 1F1B assigns multiple non-adjacent model chunks to each GPU and reduces the bubble by the number of virtual stages. Zero-bubble schedules such as ZB-H1 separate input-gradient and weight-gradient computation to fill idle slots. DualPipe, used by DeepSeek-V3, runs pipelines in both directions.
 
@@ -78,7 +82,13 @@ The measurements show three effects:
 
 **DeepSpeed** compiles schedules into instruction streams such as `LoadMicroBatch`, `ForwardPass` and `SendActivation` in `deepspeed/runtime/pipe/schedule.py`.
 
-## 6. Summary
+## 6. Where production reports use PP
+
+[DeepSeek-V3 §3.2](https://arxiv.org/html/2412.19437v2#S3.SS2) reports 16-way PP, 64-way EP, and ZeRO-1 DP, with DualPipe to overlap computation and communication. [GLM-5 §2.4](https://arxiv.org/html/2602.15763v1#S2.SS4) describes interleaved PP together with gradient sharding and activation offloading. For post-training, [Hunyuan-TurboS §5](https://arxiv.org/html/2505.15431v1#S5) explicitly includes PP on the RL training side.
+
+These are version- and phase-specific disclosures. RL rollout can use a different layout from parameter updates. In PP inference, each stage usually retains KV for its local layers. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) connects these cases to expert routing and KV-cache placement.
+
+## 7. Summary
 
 1. PP communicates point-to-point boundary activations rather than parameter-sized collectives, but stage dependencies create idle time. Under equal slot times, the bubble fraction is $\frac{p-1}{m+p-1}$.
 2. With $m{=}1$, the idle fraction is $(p-1)/p$. The experiment matches this value within 0.9 percentage points. Increasing the number of microbatches amortizes pipeline fill and drain, which makes gradient accumulation a natural fit for PP.

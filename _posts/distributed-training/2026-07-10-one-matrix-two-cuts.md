@@ -15,7 +15,7 @@ related_posts: false
 
 ## 1. From sharded storage to sharded computation
 
-The previous four posts focused on **storage sharding**. ZeRO and FSDP divide parameters, gradients and optimizer states, but they gather each layer's parameters before computation. The full matrix multiplication therefore still runs on every GPU. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
+The preceding posts covered replication and **storage sharding**. ZeRO-1/2 retain replicated parameters while sharding optimizer states and, for stage 2, gradients. ZeRO-3 / fully sharded FSDP also shard parameters and gather the current computation unit's weights before use. Without TP, each rank still performs the full matrix multiplication on its own data. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
 
 A matrix can be divided along either dimension. We use the PyTorch layout $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ and activations $X \in \mathbb{R}^{bs \times d_{\text{in}}}$, with $Y = XW^\top$:
 
@@ -84,19 +84,23 @@ Each rank computes one term of this sum, so an all-reduce is required to form $\
 
 Together, the four equations give the following communication pattern:
 
-> **All weight-gradient computations are local. Communication occurs only at activation boundaries: $g$ performs an all-reduce in forward, while $f$ performs one in backward.** An MLP therefore uses one forward and one backward activation all-reduce. Attention uses the same pair, for a total of **four activation all-reduces per transformer layer and training step.**
+> **All weight-gradient computations are local. Communication occurs only at activation boundaries: $g$ performs an all-reduce in forward, while $f$ performs one in backward.** An MLP therefore uses one forward and one backward activation all-reduce. Attention uses the same pair, for a total of **four activation all-reduces per transformer layer and forward/backward microbatch pair** in this basic TP layout. Multiple accumulated microbatches repeat these operations. Sequence parallelism can replace these boundaries with all-gather/reduce-scatter layouts.
 
-Weight gradients remain local because both factors in each gradient multiplication are available on the rank that owns the corresponding weight shard. This follows from matching the partition layout to the dataflow. The same test applies to other parallel schemes: for each gradient formula, check whether every required factor is local.
+Here, “local” refers to the TP group for the partitioned linear weights. In a TP+DP configuration, replicas of each weight shard still synchronize their gradients across the corresponding DP group.
+
+Weight gradients remain local within TP because both factors in each gradient multiplication are available on the rank that owns the corresponding weight shard. This follows from matching the partition layout to the dataflow. The same test applies to other parallel schemes: for each gradient formula, check whether every required factor is local.
 
 ## 4. Communication cost: TP moves activations, DP moves gradients
 
-DP synchronizes **gradients** once per step, moving roughly $2\Psi$ bytes independent of batch size. TP communicates **activations** of shape $[bs \times h]$ four times per layer, so its volume grows with the number of tokens but not directly with parameter count. For $L$ layers and $\Psi \approx 12Lh^2$:
+The gradient payload synchronized by DP is $q_g\Psi$ bytes, where $q_g$ is bytes per gradient element (2 for BF16, 4 for FP32). Actual ring traffic multiplies this payload by $2(N-1)/N$. With accumulation and one synchronization per optimizer step, the payload is independent of batch size. TP communicates **activations** of shape $[bs \times h]$ four times per layer, so its volume grows with the number of tokens but not directly with parameter count. For $L$ layers, $\Psi \approx 12Lh^2$, equal communication dtypes, and one forward/backward microbatch per synchronization:
 
 $$
 \frac{\text{TP comm per step}}{\text{DP comm per step}} = \frac{L \cdot 4 \cdot bsh}{\Psi} = \frac{4L \cdot bsh}{12Lh^2} = \frac{bs}{3h}
 $$
 
 The common $2\frac{N-1}{N}$ factor cancels when both use the same dtype. TP moves more data than DP once each rank processes more than $3h$ tokens, or 3840 tokens for GPT-2 Large, which is common during training. TP also communicates between layer computations through smaller, latency-sensitive collectives that are difficult to overlap. DP instead communicates large gradient buckets that can overlap with backward computation (post #2). This is why TP is usually kept within a node on the fastest available interconnect.
+
+**Combining TP with PP and EP.** TP partitions a layer's matrix computation. PP places layer groups on different stages. EP places distinct MoE experts on different devices, and ETP can further partition an expert's matrices. [Explore the group layouts and expert routes](/tutorials/parallelism/#experts).
 
 ## 5. Experiment: numerical equivalence and PCIe scaling
 

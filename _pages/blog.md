@@ -99,7 +99,8 @@ nav_order: 1
   <div class="header-bar" style="padding-bottom: 0.5rem;">
     {% if category == "distributed-training" %}
       <h2 style="text-transform: none;">An Overview of Distributed Learning</h2>
-      <p class="post-description">a series — read in order; one idea per post, every claim measured on 8 GPUs</p>
+      <p class="post-description">a series with derivations, 8-GPU experiments, and technical-report reading guides</p>
+      <p><a href="{{ '/tutorials/parallelism/' | relative_url }}">Parallelism Lab · 中文 / English · interactive GPU groups, pipeline schedules, and expert routing →</a></p>
     {% elsif category == "optimizers" %}
       <h2 style="text-transform: none;">Optimizers</h2>
       <p class="post-description">standalone posts on optimization algorithms and their systems behavior</p>

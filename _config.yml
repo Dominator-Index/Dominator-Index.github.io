@@ -214,7 +214,7 @@ sass:
 
 jekyll-minifier:
   # Keep the tutorial's browser-native JavaScript out of the legacy Uglifier parser.
-  exclude: ["robots.txt", "assets/js/search/*.js", "assets/libs/**/*", "tutorials/kv-cache/*.js"]
+  exclude: ["robots.txt", "assets/js/search/*.js", "assets/libs/**/*", "tutorials/kv-cache/*.js", "tutorials/parallelism/*.js"]
   uglifier_args:
     harmony: true
 

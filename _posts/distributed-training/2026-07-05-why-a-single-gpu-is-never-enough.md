@@ -13,11 +13,13 @@ related_posts: false
 
 > A single GPU usually lacks both the memory and the compute needed to train a large model. This post explains those two limits through the 16Ψ memory ledger, then shows what each of the five parallelism dimensions splits. The rest of the series covers DP/DDP, ZeRO, FSDP, TP, SP/CP and PP one by one, with derivations, source-code references and experiments on an 8-GPU machine.
 
+**Interactive companion:** [Parallelism Lab · 中文 / English](/tutorials/parallelism/) connects this map to GPU groups, pipeline schedules, MoE routing, and configurations disclosed in technical reports. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) adds expert parallelism and the distinction between RL updates and rollout.
+
 ## 1. The two walls
 
 Training a large model on one GPU runs into two limits: memory and time.
 
-**The memory limit.** During training, each parameter is stored in several forms at the same time. Let $\Psi$ denote the *number* of parameters, so $\Psi = 7\times 10^9$ for a 7B model. With mixed precision and Adam, the memory ledger is:
+**The memory limit.** During training, each parameter is stored in several forms at the same time. Let $\Psi$ denote the *number* of parameters, so $\Psi = 7\times 10^9$ for a 7B model. For an illustrative mixed-precision Adam setup with BF16 parameters and gradients, FP32 master weights, and FP32 moments, the memory ledger is:
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/00/fig-1-memory-ledger.svg" class="img-fluid rounded" zoomable=true %}
 
@@ -25,7 +27,7 @@ $$
 \underbrace{2\Psi}_{\text{bf16 params}} + \underbrace{2\Psi}_{\text{bf16 grads}} + \underbrace{4\Psi}_{\text{fp32 master params}} + \underbrace{4\Psi + 4\Psi}_{\text{Adam } m,\ v} = \boxed{16\Psi \text{ bytes}}
 $$
 
-A useful rule of thumb is that **training a model requires about eight times the memory needed to store its bf16 parameters**. Three quarters of that total comes from fp32 master parameters and Adam states. Post #8 explains why model parameters can use bf16 while optimizer states remain in fp32, and post #3 shows how ZeRO shards this 12Ψ of replicated state. A 7B model needs 14 GB for its bf16 parameters but **112 GB** for the full training state, which already exceeds our 96 GB GPUs. Activations require additional memory that grows with batch size and sequence length.
+Under these assumptions, **model-state memory is eight times the BF16 weight size**. Actual implementations vary in gradient dtype, master-weight storage, optimizer states, and sharding. Three quarters of that total comes from fp32 master parameters and Adam states. Post #8 explains why model parameters can use bf16 while optimizer states remain in fp32, and post #3 shows how ZeRO shards this 12Ψ of replicated state. A 7B model needs 14 GB for its bf16 parameters but **112 GB** for the full training state, which already exceeds our 96 GB GPUs. Activations require additional memory that grows with batch size and sequence length.
 
 **The time limit.** Even if the model fits in memory, training requires roughly $6\Psi D$ FLOPs, where $D$ is the number of training tokens. The forward pass accounts for about $2\Psi D$ FLOPs and the backward pass for about $4\Psi D$. Training a 7B model on 1T tokens therefore requires $4.2\times 10^{22}$ FLOPs, or more than six years on one GPU at a realistic throughput of about 200 TFLOPS.
 
@@ -43,21 +45,17 @@ We therefore need multiple GPUs. Every multi-GPU training method must answer thr
 | **TP** (tensor parallelism) | each weight matrix, row/col-wise | memory (one layer too big) | all-reduce on activations | #5 |
 | **PP** (pipeline parallelism) | the layer stack, into stages | memory (too many layers) | p2p send/recv | #7 |
 | **CP** (context parallelism) | the sequence dimension | activation memory (long context) | ring KV exchange | #6 |
-| **EP** (expert parallelism) | MoE experts | MoE parameter count | all-to-all | (season 2) |
+| **EP** (expert parallelism) | MoE experts | MoE parameter count | token dispatch / combine | [#10](/blog/2026/putting-dp-tp-pp-and-ep-together/#4-ep-follows-the-router) |
 
 Three related techniques do not define separate parallelism dimensions, but they are equally important:
 
-- **ZeRO / FSDP** (posts #3 and #4) extend DP by sharding optimizer states, gradients and parameters across the DP group. Each layer still computes as a full replica, so these methods reduce **storage**, not computation.
+- **ZeRO / FSDP** (posts #3 and #4) extend DP with state sharding. ZeRO-1 shards optimizer states, ZeRO-2 also shards gradients, and ZeRO-3 / fully sharded FSDP also shard parameters. In isolation, these methods retain the full layer computation on each rank's data. TP can be added to partition that computation.
 - **SP**, sequence parallelism (post #6), is a companion to TP that shards the activations TP cannot reach (LayerNorm, dropout) along the sequence dimension.
 - **Mixed precision** (post #8) explains why the ledger above uses both bf16 and fp32.
 
-Large-scale training combines several of these dimensions. GPUs form a multidimensional grid, `ep × pp × dp × cp × tp`, and each GPU belongs to one communication group along every active dimension. The layout follows a practical rule: **dimensions that communicate more often should use faster interconnects.**
+Large-scale training combines these methods. For a dense-model mesh, `N = PP × DP × CP × TP`. Expert modules can regroup the same GPUs, so EP is not automatically an additional independent factor. [MiniMax-01 §3.1](https://arxiv.org/html/2501.08313v1#S3.SS1), for example, describes the same world size as `PP × EDP × ETP × EP`, where EDP replicates experts and ETP partitions each expert.
 
-$$
-\underbrace{\text{tp}}_{\text{every layer}} \;>\; \text{cp} \approx \text{zero-3} \;>\; \text{dp} \;>\; \underbrace{\text{pp}}_{\text{only at stage boundaries}}
-\quad\Longrightarrow\quad
-\text{tp stays inside a node, while pp/dp go across nodes.}
-$$
+The layout should follow measured communication patterns. Frequent, latency-sensitive TP collectives often favor fast intra-node links, while PP can span nodes through stage-boundary transfers. CP, state sharding, and EP depend on sequence length, message sizes, routing, and overlap. Their communication costs have no universal ordering.
 
 ## 3. The common substrate: six collective primitives
 
@@ -76,6 +74,7 @@ Post #1 therefore begins with these primitives. It defines each operation, deriv
 7. **Pipeline parallelism**: the geometry of bubbles
 8. **Mixed precision**: the numerics ledger of the bf16 era
 9. **Optimizers in a sharded world**: why row-local operators work well with distributed sharding
+10. **[Putting DP, TP, PP, and EP together](/blog/2026/putting-dp-tp-pp-and-ep-together/)**: device groups, expert routing, and evidence from training reports
 
 All experiments run on one machine with 8× RTX PRO 6000 Blackwell GPUs (96 GB), PCIe without NVLink, PyTorch 2.9.1 and NCCL 2.27.5. Because the machine has no NVLink, communication bottlenecks are easier to observe.
 
