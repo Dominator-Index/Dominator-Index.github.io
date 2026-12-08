@@ -9,6 +9,7 @@ on:
       - "assets/**"
       - "**.bib"
       - "**.html"
+      - "**.css"
       - "**.js"
       - "**.liquid"
       - "**/*.md"
