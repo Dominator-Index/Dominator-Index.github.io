@@ -11,6 +11,15 @@
     ["检索片段", "Retrieved context"],
     ["工具结果", "Tool results"],
   ];
+  const tokenLabels = [
+    ["[指令]", "[Inst]"],
+    ["[格式]", "[Fmt]"],
+    ["[文档A]", "[DocA]"],
+    ["[数据B]", "[DataB]"],
+    ["[函数名]", "[Tool]"],
+    ["[返回值]", "[Output]"],
+  ];
+  const tokenLabel = (i) => t(...tokenLabels[i]);
   const stages = [
     ["读取目标", "Read the task"],
     ["查找信息", "Find information"],
@@ -86,7 +95,9 @@
         colors[r]
       }" stroke-width="1.4"/><text x="${x}" y="${y - 7}" text-anchor="middle" fill="${ink}" font-size="18" font-weight="600">x${
         i + 1
-      }</text><text x="${x}" y="${y + 18}" text-anchor="middle" fill="${colors[r]}" font-size="18">${percentage(weights[i])}</text>`;
+      }<tspan font-size="11"> ${esc(tokenLabel(i))}</tspan></text><text x="${x}" y="${y + 18}" text-anchor="middle" fill="${
+        colors[r]
+      }" font-size="18">${percentage(weights[i])}</text>`;
     }
     svg += `<rect x="${qx}" y="${qy}" width="${qw}" height="54" rx="10" fill="${surface}" stroke="${ink}" stroke-width="1.3"/><text x="${
       qx + qw / 2
@@ -111,10 +122,10 @@
       $("share-controls").innerHTML = membership
         .map(
           (r, i) =>
-            `<label class="share-control" style="--region-color:${colors[r]}"><span>x${i + 1} · z${
+            `<label class="share-control" style="--region-color:${colors[r]}"><span>x${i + 1} ${esc(tokenLabel(i))}</span><span>z${
               i + 1
             } <output id="share-z-${i}"></output></span><input type="range" min="-4" max="5" step="any" data-logit="${i}" aria-label="${esc(
-              t(`token ${i + 1} 的匹配分数`, `Matching score for token ${i + 1}`)
+              t(`token ${i + 1} ${tokenLabel(i)} 的匹配分数 z${i + 1}`, `Matching score z${i + 1} for token ${i + 1} ${tokenLabel(i)}`)
             )}"><small id="share-weight-${i}"></small></label>`
         )
         .join("");
@@ -288,10 +299,13 @@
       v = max > 0 ? Math.min(100, Math.max(0, (100 * scrollY) / max)) : 0;
     $("progress-value").textContent = Math.round(v) + "%";
     $("progress-bar").style.width = v + "%";
-    let active = "meaning";
-    document.querySelectorAll(".chapter").forEach((s) => {
-      if (s.getBoundingClientRect().top < 180) active = s.id;
+    const scrollPadding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    let active = "intuition";
+    document.querySelectorAll("#intuition, .chapter").forEach((s) => {
+      const anchorOffset = scrollPadding + (parseFloat(getComputedStyle(s).scrollMarginTop) || 0);
+      if (s.getBoundingClientRect().top <= Math.max(180, anchorOffset + 1)) active = s.id;
     });
+    if (max > 0 && scrollY >= max - 2) active = "sources";
     document.querySelectorAll("#chapter-nav a").forEach((a) => {
       const on = a.hash === "#" + active;
       a.classList.toggle("active", on);
