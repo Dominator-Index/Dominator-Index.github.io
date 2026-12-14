@@ -12,9 +12,15 @@
     <script defer src="compute.js"></script>
     <script defer src="resources.js"></script>
     <script defer src="translations.js"></script>
+    <link rel="stylesheet" href="prefill.css" />
+    <script defer src="prefill-translations.js"></script>
+    <link rel="stylesheet" href="attention-share.css" />
+    <script defer src="attention-share-translations.js"></script>
     <script defer src="i18n.js"></script>
     <script defer src="attention-matrix.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="prefill.js"></script>
+    <script defer src="attention-share.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -125,7 +131,7 @@
             ><strong>o<sub>t</sub> = softmax(q<sub>t</sub>K<sub>1:t</sub><sup>T</sup> / √d<sub>h</sub>)V<sub>1:t</sub></strong>
           </div>
           <div class="callout">
-            <a href="attention-share.html">专题 01A · Attention share：从 token 权重到区域占比 →</a>
+            <a href="#attention-share">Attention share：从 token 权重到区域占比 →</a>
             <p>用交互图查看注意力如何分给各个 token，并汇总到历史 region。</p>
           </div>
           <h3>为什么旧的 K/V 不会过期？</h3>
@@ -182,8 +188,8 @@
             输入模型，计算它的 K/V 并追加。<strong>每步仍然要读取历史 K/V</strong>，缓存省下的是重复计算。<a class="cite" href="#ref-P02">[P02]</a>
           </p>
           <div class="callout">
-            <a href="prefill.html">专题 02A · 什么是 Prefill？从输入到第一个 token →</a>
-            <p>单独查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。</p>
+            <a href="#prefill">什么是 Prefill？从输入到第一个 token →</a>
+            <p>展开查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。</p>
           </div>
           <div class="lab" id="decode-lab">
             <div class="lab-top">
@@ -240,6 +246,300 @@
               </p>
             </div>
           </div>
+          <details class="in-depth" id="prefill"><summary>Prefill · 从输入到第一个 token</summary>
+        <section id="flow" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">THE REQUEST LIFECYCLE</p>
+              <h3>从输入到首个 token</h3>
+            </div>
+          </div>
+          <p>
+            假设 prompt 已被分成 P 个 token，记作 x₁…xₚ。模型先处理这些已知输入，再根据最后一个位置的输出，选择第一个新 token
+            y₁。这里讨论采用标准因果注意力的自回归 decoder。
+          </p>
+          <ol class="method-steps">
+            <li>
+              <b>输入准备</b
+              ><span>套用对话模板，完成分词，得到 token IDs、位置和 attention mask。system message、历史对话和本轮问题都可能包含在 prompt 中。</span>
+            </li>
+            <li>
+              <b>Prefill</b
+              ><span>将 prompt 送入模型。经过每个 Transformer 层时，计算各位置的 Q/K/V，执行因果 attention 和 FFN，并保存该层的 K/V。</span>
+            </li>
+            <li>
+              <b>选择 y₁</b
+              ><span
+                >最后一个 prompt 位置的最终隐藏状态经过输出层，得到词表上的 logits。通过采样或 argmax 选出 y₁，并将它作为第一个输出 token 返回。</span
+              >
+            </li>
+            <li>
+              <b>Decode</b
+              ><span
+                >将刚选出的 y₁ 输入模型，计算它的各层 K/V 并追加到缓存。该步的输出用于选择 y₂，之后重复这个过程。
+                <a class="cite" href="#ref-P02">[P02]</a><a class="cite" href="#ref-W01">[W01]</a></span
+              >
+            </li>
+          </ol>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">PREFILL / WALKTHROUGH</span>
+                <h3>看见输入、输出与缓存的变化</h3>
+              </div>
+              <span class="badge">符号 token · 单层缓存示意</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >Prompt 长度 P<select id="pf-length">
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                  <option value="6">6</option>
+                  <option value="8">8</option>
+                </select></label
+              ><button id="pf-prev" class="button secondary">上一步</button><button id="pf-next" class="button primary">下一步</button
+              ><button id="pf-reset" class="text-button">重置</button>
+            </div>
+            <div id="pf-stages" class="pf-stages" role="group" aria-label="请求处理阶段"></div>
+            <div class="pf-two">
+              <div>
+                <h4>输入 prompt</h4>
+                <div id="pf-prompt" class="token-stream"></div>
+                <h4>已输出的 token</h4>
+                <div id="pf-output" class="token-stream"></div>
+                <div id="pf-logits" class="pf-logits" aria-live="polite"></div>
+              </div>
+              <div>
+                <h4>最近一次 forward 的 attention</h4>
+                <div id="pf-attention" class="attention-view" role="group"></div>
+                <p id="pf-attention-note" class="micro"></p>
+              </div>
+            </div>
+            <h4>每一层保存的缓存（此处显示一层）</h4>
+            <div id="pf-cache" class="pf-cache"></div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>本阶段新处理的位置数</span><strong id="pf-processed"></strong></div>
+              <div><span>已缓存的位置数</span><strong id="pf-cached"></strong></div>
+              <div><span>已输出的 token 数</span><strong id="pf-emitted"></strong></div>
+            </div>
+            <p id="pf-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+        </section>
+        <section id="parallel" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">PARALLELISM WITH A CAUSAL MASK</p>
+              <h3>Prefill 怎样计算</h3>
+            </div>
+          </div>
+          <p>
+            Prompt 的所有 token 在计算开始前就已确定。对于某一层，所有位置的输入表示来自上一层，因此可以一起做矩阵乘法，计算 Q、K、V。因果 mask 让位置
+            i 只读取 1…i 的 Key/Value，各行可以在同一次批量计算中求值。
+          </p>
+          <p>
+            并行发生在同一层内的多个位置及 attention 头上。层与层之间按网络顺序推进。Prefill 完成时，每一层都留下自己计算的 K/V，供之后的 decode
+            使用。
+            <a class="cite" href="#ref-P01">[P01]</a><a class="cite" href="#ref-P02">[P02]</a>
+          </p>
+          <div class="equation compact">
+            <span>Q = HW<sub>Q</sub>　 K = HW<sub>K</sub>　 V = HW<sub>V</sub></span
+            ><strong>O = softmax(QKᵀ / √d<sub>h</sub> + M)V</strong>
+          </div>
+          <p>
+            对一个 attention 头，逻辑上的注意力矩阵有 P × P 个位置，其中 P(P+1)/2 个位置通过因果 mask。实际内核可以分块计算并融合
+            softmax。FlashAttention 使用这种方式降低中间结果的显存读写。
+            <a class="cite" href="#ref-P04">[P04]</a>
+          </p>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>对象</th>
+                  <th>常见逻辑形状</th>
+                  <th>含义</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Q</td>
+                  <td><code>[B, Hq, P, dh]</code></td>
+                  <td>每个输入位置都有 Query</td>
+                </tr>
+                <tr>
+                  <td>K, V</td>
+                  <td><code>[B, Hkv, P, dh]</code></td>
+                  <td>每层保存 P 个位置的状态</td>
+                </tr>
+                <tr>
+                  <td>M</td>
+                  <td><code>[P, P]</code></td>
+                  <td>按位置限制可见范围，可按需生成</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>B 为 batch，Hq/Hkv 为 Query/KV 头数，dh 为每头维度。GQA 通过分组让多个 Query 头共享同一个 KV 头。</p>
+        </section>
+        <section id="compare" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">TWO PHASES OF GENERATION</p>
+              <h3>Prefill 与 Decode</h3>
+            </div>
+          </div>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>一次模型 forward</th>
+                  <th>Prefill</th>
+                  <th>Decode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>输入位置</th>
+                  <td>已知 prompt 的 P 个位置</td>
+                  <td>刚选出的一个新 token</td>
+                </tr>
+                <tr>
+                  <th>新计算的 Q/K/V</th>
+                  <td>P 个位置</td>
+                  <td>1 个位置</td>
+                </tr>
+                <tr>
+                  <th>读取的历史状态</th>
+                  <td>每个位置读取其因果前缀</td>
+                  <td>当前 Query 读取历史缓存及自身 K/V</td>
+                </tr>
+                <tr>
+                  <th>追加的缓存位置</th>
+                  <td>P</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <th>用于预测</th>
+                  <td>第一个输出 token y₁</td>
+                  <td>后续输出 token，如 y₂</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            这个表采用空缓存、完整 prompt prefill 和标准单 token decode 的设定。它也解释了两类并行性：prefill 的多个输入已知，decode
+            的下一个输入取决于当前步骤选出的 token。
+            <a class="cite" href="#ref-P02">[P02]</a>
+          </p>
+          <h3>把状态流写成伪代码</h3>
+          <p>下面用抽象函数表示数据依赖，展示 cache、logits 和下一个输入如何传递。</p>
+          <pre><code>logits, cache = forward(prompt_tokens, empty_cache)
+next_token = choose(logits_at_last_position(logits))
+emit(next_token)
+
+while continue_generation(next_token):
+    logits, cache = forward([next_token], cache)
+    next_token = choose(logits_at_last_position(logits))
+    emit(next_token)</code></pre>
+          <p>
+            例如 P=4，prefill 后缓存长度为 4。选出并返回 y₁ 时，缓存长度仍为 4。处理 y₁ 的下一次 forward 将缓存扩展到 5，并产生用于选择 y₂ 的分数。
+          </p>
+        </section>
+        <section id="cost" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">LATENCY & CAPACITY</p>
+              <h3>时间与显存</h3>
+            </div>
+          </div>
+          <h3>Prefill 影响首 token 延迟</h3>
+          <p>
+            TTFT（Time to First Token）从指定的请求起点计时，到第一个输出 token
+            可用为止。测量时应明确采用客户端还是服务端时间戳。对一条串行处理路径，可以把它近似拆成下面几部分。
+            <a class="cite" href="#ref-P05">[P05]</a>
+          </p>
+          <div class="pf-latency">
+            <span>排队</span><span>输入准备</span><span>Prefill 计算</span><span>输出层与 token 选择</span><span>返回首 token</span>
+          </div>
+          <p>
+            较长 prompt 带来更多投影、FFN 和 attention 工作。大矩阵乘法也提供了较多并行任务。标准 dense attention 每头有 P(P+1)/2 个有效配对，K/V
+            缓存则随 P 线性增长。实际延迟还取决于 batch、硬件、内核和调度。
+            <a class="cite" href="#ref-P02">[P02]</a><a class="cite" href="#ref-P04">[P04]</a>
+          </p>
+          <p>
+            Decode 每步只有一个新位置。小 batch 下，模型权重和历史 K/V 的读取常成为重要成本。Prefill 与 decode
+            因而适合不同的并行组织方式，Flash-Decoding 进一步利用历史 Key/Value 长度方向的并行性。
+            <a class="cite" href="#ref-W08">[W08]</a>
+          </p>
+          <h3>Prefill 后缓存有多大？</h3>
+          <div class="equation compact">
+            <strong>M<sub>KV</sub> = 2 × B × L × P × H<sub>KV</sub> × d<sub>h</sub> × b / 8 bytes</strong>
+          </div>
+          <p>
+            以 B=1、L=32、P=4096、Hkv=8、dh=128、FP16 为例，K/V 载荷是 0.5 GiB。P 增加到 8192 时是 1
+            GiB。完整显存规划还需计入权重、激活、工作区和分配器开销。
+          </p>
+          <a href="#memory">打开完整显存计算器 →</a>
+        </section>
+        <section id="chunks" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">CHUNKED PREFILL & PREFIX REUSE</p>
+              <h3>分块与前缀复用</h3>
+            </div>
+          </div>
+          <p>
+            Chunked prefill 将长 prompt 划成多个块。每一块读取已完成块的 K/V，在当前块内应用带位置偏移的因果 mask，再把新 K/V 追加到缓存。处理到
+            prompt 的最后一个位置后，就可以计算用于选择 y₁ 的 logits。
+          </p>
+          <p>
+            服务端可以在块之间安排其他请求的 decode。块大小和每轮 token 预算影响首 token 延迟、输出 token 间隔以及吞吐量，需要结合工作负载调节。
+            <a class="cite" href="https://docs.vllm.ai/en/latest/configuration/optimization/#chunked-prefill">[D01]</a>
+          </p>
+          <div class="lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">CHUNKED PREFILL</span>
+                <h3>把 12 个 prompt token 分块处理</h3>
+              </div>
+              <span class="badge">同一请求 · 每层缓存逐块增长</span>
+            </div>
+            <div class="toolbar">
+              <label
+                >每块 token 数<select id="chunk-size">
+                  <option value="2">2</option>
+                  <option value="3" selected>3</option>
+                  <option value="4">4</option>
+                  <option value="6">6</option>
+                </select></label
+              ><button id="chunk-next" class="button primary">处理下一块</button><button id="chunk-reset" class="text-button">重置</button>
+            </div>
+            <div id="chunk-view" class="pf-chunks"></div>
+            <div class="metric-row" aria-live="polite">
+              <div><span>已处理的块</span><strong id="chunk-count"></strong></div>
+              <div><span>已缓存的位置</span><strong id="chunk-cache"></strong></div>
+              <div><span>y₁ 的分数</span><strong id="chunk-ready"></strong></div>
+            </div>
+            <p id="chunk-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+          <h3>已有前缀缓存时会怎样？</h3>
+          <p>
+            如果请求命中兼容的前缀缓存，服务端可以复用该前缀的 K/V，并为剩余后缀执行 prefill。匹配条件包括 token IDs、模型版本、adapter、位置和 mask
+            等。生成首 token 还需要末端位置的 logits，完整前缀命中时由具体引擎处理这部分计算。
+            <a class="cite" href="#ref-W07">[W07]</a>
+          </p>
+          <details>
+            <summary>检查理解：P=8，刚返回 y₁，缓存长度是多少？</summary>
+            <div class="detail-body">
+              <p>在上面的标准流程中，缓存长度为 8。下一次 forward 将 y₁ 作为输入，缓存增长到 9。可以回到第一个实验，逐步观察这两个时刻。</p>
+            </div>
+          </details>
+        </section>
+          </details>
         </section>
 
         <section id="memory" class="chapter">
@@ -494,7 +794,7 @@
             <span class="badge purple">ICLR 2027 · Under review</span>
             <p>Predictive and Reversible KV-Cache Precision Allocation for Agentic LLM Inference</p>
             <a href="#ref-P11">原文与阅读问题 [P11]</a>
-            <a href="attention-share.html#paper">图解 Figure 1 的 Attention share →</a>
+            <a href="#paper">图解 Figure 1 的 Attention share →</a>
           </div>
           <p>
             <strong>是的，DynamicKV 属于 KV Cache 量化与动态混合精度管理。</strong>它关心长链推理和 agent
@@ -588,6 +888,175 @@
             的顺序读，再用 <a href="#ref-P12">QEvict</a>、<a href="#ref-P19">ThinKV</a> 和
             <a href="#ref-P20">LookaheadKV</a> 检查“预测”“可恢复”“混合策略”分别解决的问题。详细依据见 DynamicKV §4、§5 和附录，稿件仍处于评审阶段。
           </p>
+          <details class="in-depth" id="attention-share"><summary>Attention Share · 从 token 到区域</summary>
+        <section id="meaning" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 01</p>
+              <h3>从 token 权重到区域占比</h3>
+            </div>
+          </div>
+          <p>
+            对某一层、某一个 attention 头，当前 Query 与各个可见 Key 计算匹配分数 z。softmax 将这些分数转成权重 α，再用这些权重对 Value 求和。
+            <a class="cite" href="#ref-P01">[P01]</a> <a class="cite" href="#ref-W01">[W01]</a>
+          </p>
+          <div class="equation compact">
+            <span>z<sub>k</sub> = q · k<sub>k</sub> / √d<sub>h</sub></span
+            ><span>α<sub>k</sub> = exp(z<sub>k</sub>) / Σ<sub>j</sub> exp(z<sub>j</sub>)</span
+            ><strong>o = Σ<sub>k</sub> α<sub>k</sub> v<sub>k</sub></strong>
+          </div>
+          <div class="callout" id="score-weight-note">
+            <strong>先分清 zₖ 与 αₖ</strong>
+            <p>
+              zₖ 是匹配分数（attention logit）：经过缩放、尚未归一化的点积。它可以用于比较匹配程度，不能直接相加当成区域占比。αₖ
+              是注意力权重（attention weight，也称归一化 attention score），经 Softmax 后总和为 1，即 100%。
+            </p>
+            <p>
+              这里的“全局 Softmax”覆盖同一 Query、同一层和同一头的全部可见 Key，跨越所有 region。Region 的 Attention share 是该区域内 αₖ
+              的总和，而不是原始 q·k 的总和。调高任意一个 token 的 zₖ，会改变共同的 Softmax 分母，从而影响其他 token 和其他区域的占比。
+            </p>
+          </div>
+          <p>
+            如果 region R₁ 包含两个 token，它们的权重分别是 0.05 和 0.10，那么 R₁ 的 attention share 就是 15%。本页先把所有可见 token 划分到互不重叠的
+            region，因此所有区域占比合计为 100%。
+          </p>
+          <div class="equation compact">
+            <strong
+              >Share(R<sub>p</sub>) = 100% × Σ<sub>k ∈ R<sub>p</sub></sub> α<sub>k</sub></strong
+            ><span>R₁: 5% + 10% = 15%　 R₂: 10% + 15% = 25%　 R₃: 25% + 35% = 60%</span>
+          </div>
+          <p>
+            在这个例子中，R₃ 获得了当前 attention 权重的 60%。Value 的数值、方向以及后续网络计算共同决定最终输出，实际任务表现还需要结合生成结果评估。
+          </p>
+          <div class="callout" id="region-total-note">
+            <strong>补充：区域总和与每 token 平均值</strong>
+            <p>
+              区域总和与每 token 平均值回答不同的问题。例如每个 token 的权重均为 0.1，含 2 个 token 的区域占 20%，含 4 个 token 的区域占 40%，两者的每
+              token 平均权重均为 0.1。
+            </p>
+            <p>
+              两者的平均权重相同，但 4-token 区域汇聚了更多注意力，总占比为 40%。按整块 KV Cache
+              分配精度时，需要同时考虑这份总量、区域的存储成本和低精度损害风险。每 token 均值会隐藏区域大小带来的差别。
+            </p>
+          </div>
+        </section>
+        <section id="explore" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 02</p>
+              <h3>动手调整注意力分布</h3>
+            </div>
+          </div>
+          <p>
+            图中有 6 个教学 token，分为 3 个区域。短标签帮助联想各区域的内容。选择生成阶段，或拖动分数滑块，观察 token
+            权重、区域占比和时间轨迹如何一起变化。真实的指令、文档或工具结果通常包含多个 token。
+          </p>
+          <div class="lab share-lab">
+            <div class="lab-top">
+              <div>
+                <span class="lab-tag">QUERY → TOKENS → REGIONS</span>
+                <h3>把注意力权重加起来</h3>
+              </div>
+              <span class="badge">教学数据 · 单层单头</span>
+            </div>
+            <div class="toolbar">
+              <label>生成阶段<select id="share-step"></select></label><button id="share-reset" class="button secondary">重置数据</button
+              ><button id="share-download" class="text-button">下载当前图 SVG</button>
+            </div>
+            <div id="share-diagram" class="share-diagram"></div>
+            <p class="share-static-link"><a href="attention-share-example.png" download>静态示例图（中文 PNG）</a></p>
+            <div id="share-bars" class="share-bars" aria-live="polite"></div>
+            <details>
+              <summary>展开：调整 6 个 token 的匹配分数 z</summary>
+              <div class="detail-body">
+                <p>提高一个 token 的 z，会提高它在 softmax 中的相对权重。所有 token 的权重会一起重新归一化。</p>
+                <div id="share-controls" class="share-controls"></div>
+              </div>
+            </details>
+            <p id="share-explanation" class="lab-note" aria-live="polite"></p>
+          </div>
+          <h3>同一个区域的占比会随阶段变化</h3>
+          <p>
+            下面每一列是一轮 Query 的分布，每一行是一个固定 region。三个区域从 t₁
+            起均已存在。点击热力图单元格，可选中阶段和区域；上图会显示该阶段的具体计算。色标固定为 0–100% 的线性刻度。
+          </p>
+          <div class="lab">
+            <div id="share-heatmap" class="share-heatmap"></div>
+            <div class="share-color-scale"><span>0%</span><span class="share-gradient"></span><span>100%</span></div>
+            <div id="share-line" class="share-line"></div>
+            <p id="share-timeline-note" class="lab-note" aria-live="polite"></p>
+          </div>
+        </section>
+        <section id="paper" class="subtopic">
+          <div class="chapter-heading">
+
+            <div>
+              <p class="eyebrow">ATTENTION SHARE / 03</p>
+              <h3>怎样读 DynamicKV 的图</h3>
+            </div>
+          </div>
+          <p>
+            DynamicKV 的 Figure 1 横轴是已生成的 token 数，单位 k 表示千。纵轴是 Region Index。颜色表示 Attention share
+            (%)，橙色框标出经过低关注阶段后重新获得关注的区域。右侧小图展开选定区域的变化。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+          <p>原图色条包含 0.1、1、10、100 等对数刻度。阅读时结合色条判断占比，再沿同一行观察一个历史区域的变化。</p>
+          <h3>跨层、跨头、跨 Query 怎样统计？</h3>
+          <p>
+            01–02 节展示的是单层、单头、单步 Query 对全部可见 Key 的一份 100% 分配。真实模型有 L 层、H 个注意力头，DynamicKV 还会在一个时间窗口内统计
+            Query 集合 Qₜ。因此，需要把单次分配扩展到跨层、跨头和跨 Query 的汇总。
+          </p>
+          <p>
+            对每个 Query，所有层和头在全部可见 Key 上的权重总量为 L×H。整个窗口累加后的总量为 |Qₜ|×L×H，除以这个总量即可得到 0%–100% 的平均占比。公式
+            (2) 先对 |Qₜ| 个 Query 取平均，因此将 A 转成占比时，只需再除以 L×H。
+          </p>
+          <p>
+            论文 §4.2、公式 (2) 定义了下一统计区间的区域 attention mass：先对区域内 token、各层和各头求和，再对区间内 Query
+            数取平均。区域内部采用总和，便于评估整个区域的精度分配。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+          <div class="equation compact">
+            <strong
+              >A<sub>p,t</sub><sup>next</sup> = (1 / |Q<sub>t</sub>|) Σ<sub>q ∈ Q<sub>t</sub></sub> Σ<sub>ℓ,h</sub> Σ<sub>k ∈ K<sub>p</sub></sub>
+              α<sub>ℓhqk</sub></strong
+            >
+          </div>
+          <p>
+            在各 region 互不重叠、完整覆盖每个 Query 的可见位置，且统计固定 L 层、H 个头时，平均占比为
+            100%×Aₚ,ₜⁿᵉˣᵗ/(L×H)。若只追踪部分历史区域，要注明分母仍是全部可见位置，还是仅在选定区域内重新归一化。
+          </p>
+
+          <h3>把观测值连接到 DynamicKV 的预测</h3>
+          <div class="comparison-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>量</th>
+                  <th>含义</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Attention share</td>
+                  <td>已观察到的注意力权重，按选定统计口径归一化为占比。</td>
+                </tr>
+                <tr>
+                  <td>π</td>
+                  <td>预测下一阶段区域 attention mass 超过阈值的分数。</td>
+                </tr>
+                <tr>
+                  <td>d</td>
+                  <td>预测区域降到低精度后，损害超过阈值的分数。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            DynamicKV 根据过去已完成区间的 attention 统计等特征预测 π，再与 d
+            一起形成预算分配的排序依据。时间图帮助理解“某个历史区域会重新被用到”这一现象。 <a class="cite" href="#ref-P11">[P11]</a>
+          </p>
+        </section>
+          </details>
         </section>
 
         <section id="reuse" class="chapter">

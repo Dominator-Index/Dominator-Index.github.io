@@ -586,3 +586,16 @@
     renderLibrary();
   });
 })();
+
+(function () {
+  function expandTopic() {
+    const target = document.getElementById(location.hash.slice(1));
+    const topic = target?.closest("details.in-depth");
+    if (topic) {
+      topic.open = true;
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener("hashchange", expandTopic);
+  expandTopic();
+})();

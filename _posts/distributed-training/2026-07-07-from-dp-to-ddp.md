@@ -107,7 +107,7 @@ Because summation commutes with all-reduce, **accumulating locally and synchroni
 
 DDP reduces the visible **time** spent on communication but does not reduce model-state **memory**. Every GPU still stores a complete replica of the chosen model-state layout. The illustrative 16Ψ ledger in [post #0](/blog/2026/why-a-single-gpu-is-never-enough/) assumes BF16 parameters and gradients, FP32 master parameters, and FP32 Adam states. This post's benchmark instead uses FP32 parameters and gradients with BF16 autocast, so its dtype accounting differs. With 8 GPUs, the same optimizer state is stored eight times.
 
-**Where PP fits.** A model replica can span multiple GPUs through PP and TP, while several such replicas process different data through DP. FSDP / ZeRO-3 provide another way to fit model state by sharding it. [Compare both options and inspect the groups in Parallelism Lab](/tutorials/parallelism/#mesh).
+**Where PP fits.** A model replica can span multiple GPUs through PP and TP, while several such replicas process different data through DP. FSDP / ZeRO-3 provide another way to fit model state by sharding it. [Compare both options and inspect the groups in Distributed Systems](/tutorials/parallelism/#mesh).
 
 **Next: Data Parallelism, part 2, ZeRO's three-stage ledger.** Post #1 showed that all-reduce consists of reduce-scatter followed by all-gather. After reduce-scatter, rank $k$ owns the complete reduced gradient for shard $k$. ZeRO lets that rank **store and update only** the matching optimizer-state shard, then all-gathers the updated parameters. Communication remains nearly unchanged while model-state memory is divided by $N$. The next post measures per-GPU memory across ZeRO stages 1, 2 and 3.
 

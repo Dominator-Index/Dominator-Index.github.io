@@ -316,11 +316,16 @@ window.KV_TRANSLATIONS = {
     "StreamingLLM retains attention sinks and a recent window. Direct access to evicted content requires an additional memory, retrieval, or recomputation mechanism.",
   "固定模型与精度，记录 prompt 长度、生成长度、batch、KV 实际占用、主机占用、TTFT、TPOT、吞吐和任务质量。对量化与淘汰方法，还要记录预算、策略、内核版本和是否重用前缀，结合这些指标评估系统收益。":
     "Fix the model and precision. Record prompt length, generated length, batch size, actual KV bytes, host memory, TTFT, TPOT, throughput, and task quality. For quantization and eviction, also record budgets, policies, kernel versions, and prefix reuse. Evaluate system benefits using these measures together.",
-  "专题 02A · 什么是 Prefill？从输入到第一个 token →": "Deep dive 02A · What is prefill? From prompt to first token →",
-  "单独查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。":
+  "什么是 Prefill？从输入到第一个 token →": "What is prefill? From prompt to first token →",
+  "展开查看 Prefill 的计算过程、与 Decode 的衔接，以及分块 prefill 的交互演示。":
     "Explore how prefill computes, how it hands off to decode, and an interactive chunked-prefill walkthrough.",
-  "专题 01A · Attention share：从 token 权重到区域占比 →": "Deep dive 01A · Attention share: from token weights to region percentages →",
+  "Attention share：从 token 权重到区域占比 →": "Attention share: from token weights to region percentages →",
   "用交互图查看注意力如何分给各个 token，并汇总到历史 region。":
     "Explore how attention is distributed across tokens and summed within historical regions.",
   "图解 Figure 1 的 Attention share →": "Understanding Attention share in Figure 1 →",
 };
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "Prefill · 从输入到第一个 token": "Prefill · From prompt to first token",
+  "Attention Share · 从 token 到区域": "Attention Share · From tokens to regions",
+});

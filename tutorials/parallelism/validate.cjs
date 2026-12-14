@@ -46,7 +46,7 @@ const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(new Set(ids).size, ids.length, "Duplicate IDs");
 assert.equal(ids.filter((id) => /^ref-\d+$/.test(id)).length, 11);
-assert.equal((html.match(/class="chapter"/g) || []).length, 8);
+assert.equal((html.match(/class="chapter"/g) || []).length, 9);
 const siteRoot = path.resolve(__dirname, "../..");
 const routes = new Set(["/"]);
 for (const entry of fs.readdirSync(path.join(siteRoot, "_pages"))) {

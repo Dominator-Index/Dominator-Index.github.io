@@ -2051,3 +2051,14 @@ html[lang="en"] .sidebar nav a {
     background: #edf5f3;
   }
 }
+.in-depth {
+  margin-block: 1.5rem;
+  border-block: 1px solid var(--line);
+}
+.in-depth > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--accent);
+  padding-block: 1rem;
+}
+.in-depth .subtopic { margin-block: 2rem; }

@@ -80,7 +80,7 @@ window.KV_TRANSLATIONS = {
     "The next BF16 value above 1 is 1.0078125. Add 0.001 to 1 and round to the nearest BF16 value and you get 1 again. Repeating that write loses every small increment.",
   "用 FP32 主权重累积四次，得到约 1.004，再转成 BF16 就变成 1.0078125。这解释了开头每个参数多留 4 字节的用途。":
     "Accumulate four increments in an FP32 master weight to reach about 1.004. Casting to BF16 now yields 1.0078125. That is what the extra four bytes in the first chart buy.",
-  "在 Parallelism Lab 中验证分组 →": "Check the groups in Parallelism Lab →",
+  "在 Distributed Systems 中验证分组 →": "Check the groups in Distributed Systems →",
   "十六张卡能处理几份数据？": "How many replicas fit on 16 GPUs?",
   "设 TP = 2，PP = 4。一个模型副本占八张卡，十六张卡只能组成两个数据并行副本。若每个副本每次更新处理八个微批次，每个微批次四条序列，全局批量就是 2 × 8 × 4 = 64 条序列。":
     "With TP = 2 and PP = 4, one replica uses eight GPUs. Sixteen GPUs give two data replicas. With eight microbatches per update and four sequences per microbatch per replica, the global batch is 2 × 8 × 4 = 64 sequences.",

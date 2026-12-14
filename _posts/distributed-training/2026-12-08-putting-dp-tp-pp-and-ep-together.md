@@ -12,7 +12,7 @@ related_posts: false
 
 > Start with three questions: what does each GPU store, which GPUs jointly process one example, and which tensors cross devices? This companion to the distributed-training series connects the individual techniques to complete training systems. Its diagrams are teaching examples, while the model configurations below come from named technical reports.
 
-**[Open Parallelism Lab: 中文 / English]({{ '/tutorials/parallelism/' | relative_url }})**
+**[Open Distributed Systems: 中文 / English]({{ '/tutorials/parallelism/' | relative_url }})**
 
 The interactive companion contains three experiments: assign 16 GPUs to DP/PP/TP groups, inspect a pipeline one time slot at a time, and follow top-2 MoE routes to their experts. It supports light and dark themes and printing to PDF.
 

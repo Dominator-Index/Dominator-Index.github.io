@@ -167,3 +167,11 @@ window.KV_TRANSLATIONS = {
   "正文和参考文献可以直接阅读，交互图与语言切换需要 JavaScript。":
     "The narrative and references are readable without JavaScript; diagrams and language switching require it.",
 };
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "论文目录": "Paper library",
+  "异步流水线并行": "Asynchronous pipeline parallelism",
+  "在第 03 节的 GPipe 示例中，所有微批次完成反向传播后才更新参数。如果允许提前更新，梯度返回时，参数可能已经变了。Fresco 保护在途微批次的前向输出，Basis Rotation 则调整优化器的坐标系。": "In the GPipe example in Section 03, weights change only after all microbatches finish backward. With earlier updates, a gradient can arrive after the weights have changed. Fresco protects forward outputs for in-flight microbatches. Basis Rotation changes the optimizer’s coordinate system.",
+  "更新参数时，怎样避免干扰还在等待反向传播的微批次？Fresco 估计这些微批次的激活子空间，投影掉会改变受保护方向上前向输出的更新分量。": "How can an update avoid disturbing microbatches waiting for backward? Fresco estimates their activation subspace and projects out update components that would alter forward outputs along protected directions.",
+  "为什么延迟越长，自适应优化器的更新越容易偏离当前方向？作者将优化器的坐标系旋转到近似的 Hessian 特征基，减轻逐坐标缩放带来的振荡。": "Why do delayed updates drift away from current ones? The authors rotate the optimizer’s coordinates toward an estimated Hessian eigenbasis to reduce oscillations from coordinate-wise scaling."
+});

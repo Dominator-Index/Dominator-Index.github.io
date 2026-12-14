@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" data-title-zh="并行训练 Lab" data-title-en="Parallelism Lab">
+<html lang="zh-CN" data-title-zh="分布式系统" data-title-en="Distributed Systems">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Parallelism Lab · Zhuoli Ouyang</title>
+    <title>Distributed Systems · Zhuoli Ouyang</title>
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../kv-cache/styles.css" />
     <link rel="stylesheet" href="styles.css" />
@@ -18,8 +18,8 @@
     <a class="skip-link" href="#main">跳到正文</a>
     <header class="topbar">
       <a class="brand" href="../../"
-        ><span class="brand-mark" aria-hidden="true">P<span>/</span>P</span
-        ><span><strong>Parallelism Lab</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+        ><span class="brand-mark" aria-hidden="true">D<span>/</span>S</span
+        ><span><strong>Distributed Systems</strong><small>Zhuoli Ouyang · Research notes</small></span></a
       >
       <div class="top-actions">
         <button type="button" class="language-switch" data-language-control lang="en" aria-label="Switch to English">
@@ -35,12 +35,13 @@
     <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
     <div class="shell">
       <aside class="sidebar" aria-label="教程目录">
-        <div class="sidebar-label">学习路线 <span>00—07</span></div>
+        <div class="sidebar-label">学习路线 <span>00—08</span></div>
         <nav id="chapter-nav">
           <a href="#intuition"><span>00</span>为什么不只用 DP</a><a href="#map"><span>01</span>每种并行切什么</a
           ><a href="#mesh"><span>02</span>分配 16 张 GPU</a><a href="#pipeline"><span>03</span>填满流水线</a
           ><a href="#experts"><span>04</span>EP 与专家路由</a><a href="#phases"><span>05</span>训练、生成与 KV</a
           ><a href="#reports"><span>06</span>技术报告的证据</a><a href="#sources"><span>07</span>阅读与参考文献</a>
+          <a href="#papers"><span>08</span>论文目录</a>
         </nav>
         <div class="reading-progress">
           <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
@@ -488,6 +489,30 @@
             </article>
           </div>
           <p class="micro">所有在线资料访问于 2026-12-08。交互图使用教学配置，不代表上述模型的实测性能。</p>
+        </section>
+        <section id="papers" class="chapter">
+          <div class="chapter-heading">
+            <span class="chapter-number">08</span>
+            <div><p class="eyebrow">RESEARCH PAPERS</p><h2>论文目录</h2></div>
+          </div>
+          <h3>异步流水线并行</h3>
+          <p>在第 03 节的 GPipe 示例中，所有微批次完成反向传播后才更新参数。如果允许提前更新，梯度返回时，参数可能已经变了。Fresco 保护在途微批次的前向输出，Basis Rotation 则调整优化器的坐标系。</p>
+          <div class="resource-list">
+            <article class="resource-card" id="paper-fresco">
+              <div class="resource-meta"><strong>Fresco</strong><span>NeurIPS 2026</span></div>
+              <h3><a href="https://arxiv.org/abs/2611.11238">FRESCO: A Novel Consistency Control for Asynchronous Pipeline Parallel Training</a></h3>
+              <p>Dongyeop Lee, Namhoon Lee</p>
+              <p>更新参数时，怎样避免干扰还在等待反向传播的微批次？Fresco 估计这些微批次的激活子空间，投影掉会改变受保护方向上前向输出的更新分量。</p>
+              <a href="https://arxiv.org/pdf/2611.11238">PDF ↗</a>
+            </article>
+            <article class="resource-card" id="paper-basis-rotation">
+              <div class="resource-meta"><strong>Basis Rotation</strong><span>ICML 2026</span></div>
+              <h3><a href="https://arxiv.org/abs/2602.03515">Mitigating Staleness in Asynchronous Pipeline Parallelism via Basis Rotation</a></h3>
+              <p>Hyunji Jung, Sungbin Shin, Namhoon Lee</p>
+              <p>为什么延迟越长，自适应优化器的更新越容易偏离当前方向？作者将优化器的坐标系旋转到近似的 Hessian 特征基，减轻逐坐标缩放带来的振荡。</p>
+              <a href="https://arxiv.org/pdf/2602.03515">PDF ↗</a>
+            </article>
+          </div>
         </section>
       </main>
     </div>

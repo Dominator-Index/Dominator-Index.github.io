@@ -189,6 +189,12 @@
       )
       .join("");
   }
+  if ($("prefill")) {
+    const renderInline = () => { renderFlow(); renderChunks(); };
+    document.addEventListener("kv-languagechange", renderInline);
+    renderInline();
+    return;
+  }
   let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   try {
     theme = JSON.parse(localStorage.getItem("kv-lab-theme")) || theme;

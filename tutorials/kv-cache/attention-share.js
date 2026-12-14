@@ -273,6 +273,14 @@
     document.documentElement.dataset.theme = theme;
     $("theme-button").textContent = theme === "dark" ? t("浅色模式", "Light mode") : t("深色模式", "Dark mode");
   }
+  if ($("attention-share")) {
+    document.addEventListener("kv-languagechange", render);
+    addEventListener("resize", renderVisuals);
+    $("attention-share").addEventListener("toggle", renderVisuals);
+    new MutationObserver(renderVisuals).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+    render();
+    return;
+  }
   $("theme-button").addEventListener("click", () => {
     theme = theme === "dark" ? "light" : "dark";
     renderTheme();
@@ -285,12 +293,12 @@
   });
   $("print-button").addEventListener("click", () => window.print());
   function render() {
-    renderTheme();
+    if (!$("attention-share")) renderTheme();
     $("share-step").innerHTML = stages.map(([zh, en], i) => `<option value="${i}">t${i + 1} · ${t(zh, en)}</option>`).join("");
     $("share-step").value = step;
     renderControls(true);
     renderVisuals();
-    renderReferences();
+    if (!$("attention-share")) renderReferences();
   }
   document.addEventListener("kv-languagechange", render);
   render();

@@ -15,7 +15,7 @@ related_posts: false
 
 **Series tutorial:** [Distributed training on eight GPUs](/tutorials/parallelism/training.html)
 
-**Interactive companion:** [Parallelism Lab · 中文 / English](/tutorials/parallelism/) connects this map to GPU groups, pipeline schedules, MoE routing, and configurations disclosed in technical reports. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) adds expert parallelism and the distinction between RL updates and rollout.
+**Interactive companion:** [Distributed Systems · 中文 / English](/tutorials/parallelism/) connects this map to GPU groups, pipeline schedules, MoE routing, and configurations disclosed in technical reports. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) adds expert parallelism and the distinction between RL updates and rollout.
 
 ## 1. The two walls
 

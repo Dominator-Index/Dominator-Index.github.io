@@ -13,7 +13,7 @@ related_posts: false
 
 > Pipeline bubbles come from dependencies between stages and microbatches. This post derives the fraction $(p-1)/(m+p-1)$, explains how 1F1B reduces activation memory without changing the bubble, and identifies the costs that the formula omits. A roughly 60-line GPipe implementation on 4 GPUs matches the formula within 0.9% at $m{=}1$.
 
-**Interactive companion:** [change PP and microbatch counts in Parallelism Lab](/tutorials/parallelism/#pipeline), then [see PP combined with DP and TP](/tutorials/parallelism/#mesh).
+**Interactive companion:** [change PP and microbatch counts in Distributed Systems](/tutorials/parallelism/#pipeline), then [see PP combined with DP and TP](/tutorials/parallelism/#mesh).
 
 ## 1. Pipeline stages perform different parts of the model
 

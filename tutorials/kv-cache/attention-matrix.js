@@ -106,7 +106,7 @@
       <p class="am-reference">${t(
         "定义见",
         "Definition:"
-      )} <a href="#ref-P01">[P01] Attention Is All You Need</a> · <a href="attention-share.html">${t(
+      )} <a href="#ref-P01">[P01] Attention Is All You Need</a> · <a href="index.html#attention-share">${t(
         "α 如何汇总为 Attention share →",
         "From α to attention share →"
       )}</a></p>`;
