@@ -175,3 +175,5 @@ Object.assign(window.KV_TRANSLATIONS, {
   "更新参数时，怎样避免干扰还在等待反向传播的微批次？Fresco 估计这些微批次的激活子空间，投影掉会改变受保护方向上前向输出的更新分量。": "How can an update avoid disturbing microbatches waiting for backward? Fresco estimates their activation subspace and projects out update components that would alter forward outputs along protected directions.",
   "为什么延迟越长，自适应优化器的更新越容易偏离当前方向？作者将优化器的坐标系旋转到近似的 Hessian 特征基，减轻逐坐标缩放带来的振荡。": "Why do delayed updates drift away from current ones? The authors rotate the optimizer’s coordinates toward an estimated Hessian eigenbasis to reduce oscillations from coordinate-wise scaling."
 });
+
+window.KV_TRANSLATIONS["阅读图解 →"] = "Read the illustrated guide →";

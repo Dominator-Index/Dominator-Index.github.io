@@ -77,8 +77,8 @@ nav_order: 6
 <a href="{{ '/tutorials/parallelism/' | relative_url }}#papers"><small>↗</small><span data-zh="论文导读">Reading guide</span></a>
 <a class="sub" href="{{ '/tutorials/parallelism/' | relative_url }}#sources"><small>↳</small><span data-zh="参考文献">References</span></a>
 <details id="async-pp"><summary data-zh="异步流水线并行">Asynchronous pipeline parallelism</summary>
-<a href="{{ '/tutorials/parallelism/' | relative_url }}#paper-fresco"><small>↳</small>Fresco · NeurIPS 2026</a>
-<a href="{{ '/tutorials/parallelism/' | relative_url }}#paper-basis-rotation"><small>↳</small>Basis Rotation · ICML 2026</a>
+<a href="{{ '/tutorials/parallelism/fresco.html' | relative_url }}"><small>↳</small>Fresco · NeurIPS 2026</a>
+<a href="{{ '/tutorials/parallelism/basis-rotation.html' | relative_url }}"><small>↳</small>Basis Rotation · ICML 2026</a>
 </details>
 </details>
 </details>

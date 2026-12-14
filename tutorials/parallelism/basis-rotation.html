@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN" data-title-zh="Basis Rotation" data-title-en="Basis Rotation">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Basis Rotation · Zhuoli Ouyang</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../kv-cache/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="paper-demo.js"></script>
+    <script defer src="paper-translations.js"></script>
+    <script defer src="../kv-cache/i18n.js"></script>
+    <link rel="stylesheet" href="papers.css" />
+    <script defer src="shell.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="../../"
+        ><span class="brand-mark" aria-hidden="true">D<span>/</span>S</span
+        ><span><strong>Distributed Systems</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <button type="button" class="language-switch" data-language-control lang="en" aria-label="Switch to English">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+            <path d="M2.5 12h19" />
+          </svg>
+          <span>English</span>
+        </button>
+        <a href="../#async-pp">教程目录</a><button id="theme-button" class="text-button">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">学习路线 <span>01—05</span></div>
+        <nav id="chapter-nav">
+          <a href="#s1"><span>01</span>同样晚一步，后果有多大？</a>
+          <a href="#s2"><span>02</span>为什么坐标轴会影响 Adam？</a>
+          <a href="#s3"><span>03</span>旋转一个二维损失面</a>
+          <a href="#s4"><span>04</span>如何给权重矩阵换基？</a>
+          <a href="#s5"><span>05</span>两个比值，两个问题</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+      </aside>
+      <main id="main">
+        <section class="hero">
+          <div class="eyebrow">ICML 2026 / ASYNC PIPELINE PARALLELISM</div>
+          <h1>Basis Rotation</h1>
+          <p class="hero-deck">Mitigating Staleness in Asynchronous Pipeline Parallelism via Basis Rotation</p>
+          <div class="hero-meta">Hyunji Jung, Sungbin Shin, Namhoon Lee</div>
+        </section>
+        <section class="chapter" id="s1">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <h2>同样晚一步，后果有多大？</h2>
+          </div>
+          <p>
+            考虑一段狭长的损失谷。沿谷底走时，晚一步收到的梯度可能仍然指向正确方向。横跨谷底时，旧梯度却可能把你推得更远。异步流水线前段等待反向的时间更长，期间还在连续更新，这种差别会被放大。
+          </p>
+          <div class="equation">g(wₜ) − g(wₜ₋τ) ≈ H(wₜ₋τ) (wₜ − wₜ₋τ)</div>
+          <p>
+            对同一个损失在旧位置做一阶展开。τ 是延迟的更新次数，H 是
+            Hessian。两次更新即使移动相同距离，在高曲率方向上的梯度也会变化得更快。这个局部近似隔离了参数漂移，实际训练还有采样噪声。
+          </p>
+        </section>
+        <section class="chapter" id="s2">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <h2>为什么坐标轴会影响 Adam？</h2>
+          </div>
+          <figure>
+            <a href="basis-fig.png"><img src="basis-fig.png" alt="Basis Rotation · Fig. 3" /></a>
+            <figcaption>Hyunji Jung, Sungbin Shin, Namhoon Lee · Fig. 3</figcaption>
+            <p>
+              上排展示优化轨迹，下排追踪 Adam
+              沿主曲率方向的更新。左列中坐标轴和曲率方向对齐。右列中它们错开，更新在谷底两侧反复换向。把这种周期性和延迟叠加，旧方向就更容易在错误的时刻生效。
+            </p>
+          </figure>
+          <p>
+            普通梯度下降在正交旋转后再旋回，更新不变。Adam
+            会对每个坐标分别累计平方梯度并缩放。如果两个坐标都混入陡峭方向的信号，缩放就难以区分沿谷底前进和横穿谷底的运动。
+          </p>
+        </section>
+        <section class="chapter" id="s3">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <h2>旋转一个二维损失面</h2>
+          </div>
+          <p>
+            椭圆是一条等损失线。两条虚线是优化器的坐标轴。拖动夹角，观察同一个二次函数在不同基底下的 Hessian。特征值固定为 9 和
+            1，颜色较深的数字表示较大的矩阵元素。
+          </p>
+          <div class="demo" id="basis-rotation">
+            <label>曲率轴与坐标轴的夹角<input type="range" min="0" max="90" value="30" id="angle" /></label>
+            <div id="drawing"></div>
+            <output id="readout"></output><small>教学示例，数值由下方公式计算。</small>
+          </div>
+          <div class="equation">H = R diag(9, 1) Rᵀ</div>
+          <p>
+            这里 R 是旋转矩阵。45° 时两个对角元都是 5，非对角元是 4。只看对角线，两轴看起来同样陡。转回 0° 后非对角元消失，9 和 1
+            的差别显露出来。90° 仅仅交换两轴，也完全对齐。
+          </p>
+          <p>这个实验展示了坐标混合。Adam 实际使用梯度二阶矩，不能把图中的 Hessian 对角元直接当作 Adam 的分母。</p>
+        </section>
+        <section class="chapter" id="s4">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <h2>如何给权重矩阵换基？</h2>
+          </div>
+          <p>
+            把整个网络的 Hessian 存下来代价太大。论文算法 1 和 2 按权重矩阵处理。设 G 是收到的矩阵梯度，M 是在原坐标中维护的一阶动量，U 和 V
+            分别表示行、列空间的正交基。
+          </p>
+          <div class="equation">G̃ = Uᵀ G V M̃ = Uᵀ M V</div>
+          <p>先旋转梯度和动量。在新坐标里用平方梯度的指数滑动平均 S 做逐元素缩放，再映射回原空间。下面省去偏差校正和权重衰减，η 为学习率。</p>
+          <div class="equation">Sₜ = β₂ Sₜ₋₁ + (1 − β₂) G̃ₜ²</div>
+          <div class="equation">ΔW = −η U [M̃ₜ / (√Sₜ + ε)] Vᵀ</div>
+          <p>
+            若去掉逐元素缩放，正交变换就会相消。真正改变更新的是在哪个坐标系里做缩放。二阶方案用 GGᵀ 和 GᵀG 的滑动平均估计基，一阶方案改用 MMᵀ 和
+            MᵀM。只旋转一侧时，令 V 为单位矩阵即可。
+          </p>
+          <p>
+            定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher
+            表示这一假设。在该条件下双侧旋转最小化逐元素绝对值之和。实际训练用近似基，并需付出刷新和旋转开销。
+          </p>
+        </section>
+        <section class="chapter" id="s5">
+          <div class="chapter-heading">
+            <span class="chapter-number">05</span>
+            <h2>两个比值，两个问题</h2>
+          </div>
+          <figure>
+            <a href="result-fig.png"><img src="result-fig.png" alt="Basis Rotation · Fig. 5" /></a>
+            <figcaption>Hyunji Jung, Sungbin Shin, Namhoon Lee · Fig. 5</figcaption>
+            <p>
+              固定 95M 模型。图 (b) 固定 P = 32，对比达到相同训练损失的步数，作者报告比最好的对照少 71.6%。图 (c–e) 固定算法，比较 P = 32 和 P =
+              1。Basis Rotation 的步数比为 1.27，Nesterov 为 4.24。
+            </p>
+          </figure>
+          <p>
+            附录的更多优化器对照中，SOAP 的比值为 1.34，和 1.27 接近。图 20 的 81.7% 来自另外的 3B
+            模型部分训练曲线。不能把它当成墙钟加速比例，也不能拿它与 Fresco 的百分比直接排名。
+          </p>
+          <p>复现时可以同时记录延迟梯度与当前梯度的夹角，以及每步耗时。前者检验方向是否更可靠，后者判断额外的旋转成本有没有抵消步数收益。</p>
+
+          <p>
+            <span>论文原文</span> · <a href="https://arxiv.org/abs/2602.03515">arXiv</a> · <a href="https://arxiv.org/pdf/2602.03515">PDF ↗</a>
+          </p>
+          <p><span>相关讲解</span> · <a href="fresco.html">Fresco →</a></p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

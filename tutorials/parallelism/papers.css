@@ -1,0 +1,60 @@
+figure,
+.demo {
+  margin: 1.6rem 0;
+  padding: clamp(10px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 490px;
+  margin: auto;
+  cursor: zoom-in;
+}
+figcaption,
+.demo small {
+  color: var(--muted);
+  display: block;
+  font-size: 0.83rem;
+  margin-top: 10px;
+}
+.demo label,
+.demo input,
+.demo output {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+  accent-color: var(--accent);
+}
+.demo input {
+  margin: 16px 0;
+}
+.demo svg {
+  display: block;
+  width: 100%;
+  max-width: 475px;
+  background: #fff;
+  border-radius: 10px;
+  margin: 1rem auto;
+}
+.demo svg text {
+  fill: var(--ink);
+  font-size: 15px;
+}
+#fresco svg {
+  background: var(--soft);
+}
+#basis-rotation svg {
+  color: #334155;
+  --accent: #00796f;
+  --purple: #7650b5;
+}
+#basis-rotation svg text {
+  fill: #162f44;
+}
+main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

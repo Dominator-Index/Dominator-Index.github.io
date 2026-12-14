@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN" data-title-zh="Fresco" data-title-en="Fresco">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fresco · Zhuoli Ouyang</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../kv-cache/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="paper-demo.js"></script>
+    <script defer src="paper-translations.js"></script>
+    <script defer src="../kv-cache/i18n.js"></script>
+    <link rel="stylesheet" href="papers.css" />
+    <script defer src="shell.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="../../"
+        ><span class="brand-mark" aria-hidden="true">D<span>/</span>S</span
+        ><span><strong>Distributed Systems</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <button type="button" class="language-switch" data-language-control lang="en" aria-label="Switch to English">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+            <path d="M2.5 12h19" />
+          </svg>
+          <span>English</span>
+        </button>
+        <a href="../#async-pp">教程目录</a><button id="theme-button" class="text-button">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">学习路线 <span>01—05</span></div>
+        <nav id="chapter-nav">
+          <a href="#s1"><span>01</span>一次更新，两个微批次</a>
+          <a href="#s2"><span>02</span>梯度依赖哪个输出？</a>
+          <a href="#s3"><span>03</span>动手投影一次更新</a>
+          <a href="#s4"><span>04</span>保护多少方向？</a>
+          <a href="#s5"><span>05</span>怎样读实验结果</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+      </aside>
+      <main id="main">
+        <section class="hero">
+          <div class="eyebrow">NeurIPS 2026 / ASYNC PIPELINE PARALLELISM</div>
+          <h1>Fresco</h1>
+          <p class="hero-deck">FRESCO: A Novel Consistency Control for Asynchronous Pipeline Parallel Training</p>
+          <div class="hero-meta">Dongyeop Lee, Namhoon Lee</div>
+        </section>
+        <section class="chapter" id="s1">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <h2>一次更新，两个微批次</h2>
+          </div>
+          <p>
+            想象 GPU 0 已经把第 3 个微批次的激活发给 GPU 1。此时第 1 个微批次的梯度返回，优化器准备修改 GPU 0 的权重。等第 3
+            批的梯度回来，它还能和新权重一起使用吗？
+          </p>
+          <figure>
+            <a href="flow-fig.png"><img src="flow-fig.png" alt="Fresco · Fig. 1" /></a>
+            <figcaption>Dongyeop Lee, Namhoon Lee · Fig. 1</figcaption>
+            <p>
+              从左到右对照同一行。左图等所有微批次完成再更新，灰格是等待。右图把更新插入流水线。沿着同一个数字看，前向和反向之间可能隔着几次更新。
+            </p>
+          </figure>
+          <p>
+            保存前向时的权重可以重建当时的导数链，但算出的梯度仍要用在更新后的模型上。预测未来权重则依赖预测精度。Fresco
+            把干预时机提前到每次写入权重时。
+          </p>
+        </section>
+        <section class="chapter" id="s2">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <h2>梯度依赖哪个输出？</h2>
+          </div>
+          <p>
+            固定本段输入 x 和下游损失函数 ℓ。前向输出 h₀ = f(W,x)，下游返回 e₀ = ∇ℓ(h₀)。更新后令 h₁ = f(W′,x)，J₁
+            是新参数处输出对参数的雅可比矩阵。
+          </p>
+          <div class="equation">g_used − g_fresh = J₁ᵀ [∇ℓ(h₀) − ∇ℓ(h₁)]</div>
+          <p>
+            只要 h₁ =
+            h₀，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。
+          </p>
+        </section>
+        <section class="chapter" id="s3">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <h2>动手投影一次更新</h2>
+          </div>
+          <p>
+            取线性层的一行权重。绿色箭头是优化器提出的单位更新，虚线是要保护的输入方向
+            q，紫色箭头是实际写入的更新。拖动夹角，看看保住输出需要放弃多少更新。
+          </p>
+          <div class="demo" id="fresco">
+            <label>更新与输入的夹角<input type="range" min="0" max="90" value="30" id="angle" /></label>
+            <div id="drawing"></div>
+            <output id="readout"></output><small>教学示例，数值由下方公式计算。</small>
+          </div>
+          <div class="equation">Δ′ = Δ − (ΔQ)Qᵀ</div>
+          <p>
+            令 X 的列为在途输入，Q 是其列空间的一组正交归一基。要求 Δ′X = 0 等价于要求 Δ′Q =
+            0。每行更新都能拆成平行和垂直于该空间的两部分。只删掉平行分量，就在满足约束的所有更新中最小化了与原更新的 Frobenius 距离。
+          </p>
+          <p>在 30° 时，原更新沿 q 的分量约为 0.866，投影后长度只剩 0.5。转到 90° 时，原更新本来就不影响该输入，全部保留。</p>
+        </section>
+        <section class="chapter" id="s4">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <h2>保护多少方向？</h2>
+          </div>
+          <p>
+            如果输入张成整个空间，严格投影会让更新归零。实现中每个微批次只保留少量主方向，前向时入队，反向完成后移除。更新前合并仍在途的基，必要时压回秩
+            k，再用两次矩阵乘法做投影。偏置可通过在输入末尾补 1 一起处理。
+          </p>
+          <p>
+            低秩保护允许未保留方向上的输出漂移。附录 B
+            分析的是软投影，在平滑性、延迟有界和保留足够下降方向等假设下得到收敛界。实际算法的硬投影不直接继承这个保证。
+          </p>
+        </section>
+        <section class="chapter" id="s5">
+          <div class="chapter-heading">
+            <span class="chapter-number">05</span>
+            <h2>怎样读实验结果</h2>
+          </div>
+          <figure>
+            <a href="fresco-fig.png"><img src="fresco-fig.png" alt="Fresco · Fig. 4" /></a>
+            <figcaption>Dongyeop Lee, Namhoon Lee · Fig. 4</figcaption>
+            <p>
+              先看左上角 (a) 的流水线深度，再看 (b) 中同一损失水平对应的横坐标。其余六幅图分别固定算法改变深度。曲线越集中，算法对深度越不敏感。
+            </p>
+          </figure>
+          <p>
+            95M 模型在 32 个逻辑阶段下达到同一训练损失，相比 LWP 少用 43.2% 的迭代。图 5 报告实际耗时约少
+            30%。两者的差距来自每步额外工作，且墙钟实验单独选择了保护预算。实验用 8 张实体卡承载虚拟阶段。
+          </p>
+          <p>
+            附录 C 和 D 中，按验证损失选出的比例是 96/384，按固定时间预算选出的是
+            48/384。复现时应同时报告吞吐和目标损失耗时。这个单种子实验无法给出跨模型的最佳秩。
+          </p>
+
+          <p>
+            <span>论文原文</span> · <a href="https://arxiv.org/abs/2611.11238">arXiv</a> · <a href="https://arxiv.org/pdf/2611.11238">PDF ↗</a>
+          </p>
+          <p><span>相关讲解</span> · <a href="basis-rotation.html">Basis Rotation →</a></p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
