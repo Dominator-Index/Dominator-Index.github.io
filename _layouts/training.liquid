@@ -6,7 +6,7 @@ layout: default
 {% assign following = page.chapter | plus: 1 %}
 <div class="post">
   <header class="post-header">
-    {% assign groups = "foundations,foundations,sharding,sharding,sharding,model,model,model,precision,precision,hybrid" | split: "," %}
+    {% assign groups = "foundations,foundations,sharding,sharding,sharding,model,model,pp,precision,precision,hybrid" | split: "," %}
     {% assign index = page.chapter %}
     <a href="{{ '/tutorials/' | relative_url }}#{{ groups[index] }}">Distributed Systems</a> · Chapter {{ page.chapter }}
     <h1 class="post-title mt-2">{{ page.title }}</h1>

@@ -55,12 +55,15 @@ nav_order: 6
 <a href="{{ '/tutorials/distributed-training/zero-three-ledgers/' | relative_url }}"><small>03</small><span data-zh="ZeRO 显存分析">ZeRO memory accounting</span></a>
 <a href="{{ '/tutorials/distributed-training/fsdp-under-the-hood/' | relative_url }}"><small>04</small><span data-zh="FSDP 参数生命周期">FSDP parameter lifetimes</span></a>
 </details>
-<details id="model"><summary data-zh="模型并行">Model parallelism</summary>
+<details id="model"><summary data-zh="张量、序列与上下文并行 (TP / SP / CP)">Tensor, sequence and context parallelism (TP / SP / CP)</summary>
 <a href="{{ '/tutorials/distributed-training/one-matrix-two-cuts/' | relative_url }}"><small>05</small><span data-zh="张量并行">Tensor parallelism</span></a>
 <a href="{{ '/tutorials/distributed-training/splitting-the-sequence/' | relative_url }}"><small>06</small><span data-zh="序列并行与上下文并行">Sequence and context parallelism</span></a>
+</details>
+<details id="pp" open><summary data-zh="流水线并行 (PP)">Pipeline Parallelism (PP)</summary>
 <a href="{{ '/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/' | relative_url }}"><small>07</small><span data-zh="GPipe、1F1B 与流水线气泡">GPipe, 1F1B and pipeline bubbles</span></a>
 <a class="sub" href="{{ '/tutorials/parallelism/' | relative_url }}#pipeline"><small>↳</small><span data-zh="动画 · 流水线前向与反向">Animation · Forward and backward</span></a>
 <a class="sub" href="{{ '/tutorials/parallelism/training.html' | relative_url }}#pipe"><small>↳</small><span data-zh="四卡 GPipe 实测">GPipe timings on four GPUs</span></a>
+<a class="sub" href="#async-pp"><small>↳</small><span data-zh="异步 PP · Fresco 与 Basis Rotation">Async PP · Fresco and Basis Rotation</span></a>
 </details>
 <details id="precision"><summary data-zh="精度与优化器">Precision and optimizers</summary>
 <a href="{{ '/tutorials/distributed-training/the-bf16-bargain/' | relative_url }}"><small>08</small><span data-zh="BF16 与混合精度">BF16 and mixed precision</span></a>
@@ -110,6 +113,10 @@ nav_order: 6
     }
     group.scrollIntoView();
   }
+  nav.addEventListener("click", function (event) {
+    var link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash) revealGroup();
+  });
   window.addEventListener("hashchange", revealGroup);
   revealGroup();
   show(lang === "zh" ? "zh" : "en");
