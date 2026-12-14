@@ -93,8 +93,7 @@
           <p>
             固定本段输入 $x$ 和下游损失函数 $\ell$。前向时输出 $h_0=f(W,x)$，下游返回 $e_0=\nabla\ell(h_0)$。参数更新到 $W'$ 后，同一输入的输出变为 $h_1=f(W',x)$。</p>
           <p>把参数和输出分别展平成 $p$ 维和 $d$ 维列向量。雅可比矩阵 $J_1$ 的第 $i$ 行、第 $j$ 列表示在新参数处，第 $j$ 个参数的微小变化对第 $i$ 个输出的影响。</p>
-          <div class="equation"><span data-tex>J_1=\left.\frac{\partial f(\theta,x)}{\partial\theta^{\mathsf T}}\right|_{\theta=W'}\in\mathbb R^{d\times p}</span></div>
-          <div class="equation"><span data-tex>(J_1)_{ij}=\left.\frac{\partial f_i(\theta,x)}{\partial\theta_j}\right|_{\theta=W'}</span></div>
+          <div class="equation"><span data-tex>J_1=\left.\frac{\partial f(\theta,x)}{\partial\theta^{\mathsf T}}\right|_{\theta=W'}\in\mathbb R^{d\times p},\qquad (J_1)_{ij}=\left.\frac{\partial f_i(\theta,x)}{\partial\theta_j}\right|_{\theta=W'}</span></div>
           <p>按链式法则，用新参数做反向时，沿用旧信号得到 $g_{\mathrm{used}}=J_1^{\mathsf T}e_0$。若重新计算下游信号，则得到 $g_{\mathrm{fresh}}=J_1^{\mathsf T}\nabla\ell(h_1)$。两者相减得到</p>
           <div class="equation"><span data-tex>g_{\mathrm{used}}-g_{\mathrm{fresh}}=J_1^{\mathsf T}\!\left[\nabla\ell(h_0)-\nabla\ell(h_1)\right]</span></div>
           <p>
