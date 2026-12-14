@@ -58,6 +58,7 @@
           <h1>Basis Rotation</h1>
           <p class="hero-deck">Mitigating Staleness in Asynchronous Pipeline Parallelism via Basis Rotation</p>
           <div class="hero-meta">Hyunji Jung, Sungbin Shin, Namhoon Lee</div>
+          <p class="tutorial-ref"><span>相关教程</span><a href="./#async-pipeline">异步流水线并行 · 为什么梯度回来时权重已经变了？</a></p>
         </section>
         <section class="chapter" id="s1">
           <div class="chapter-heading">
@@ -98,6 +99,7 @@
             普通梯度下降在正交旋转后再旋回，更新不变。Adam
             会对每个坐标分别累计平方梯度并缩放。如果两个坐标都混入陡峭方向的信号，缩放就难以区分沿谷底前进和横穿谷底的运动。
           </p>
+          <p class="tutorial-ref"><span>相关教程</span><a href="../distributed-training/the-bf16-bargain/#3-the-precision-map-of-one-training-step">第 08 章 §3 · 一次训练更新中保存的 Adam 状态</a></p>
         </section>
         <section class="chapter" id="s3">
           <div class="chapter-heading">
@@ -144,6 +146,7 @@
             定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher
             表示这一假设。在该条件下双侧旋转最小化逐元素绝对值之和。实际训练用近似基，并需付出刷新和旋转开销。
           </p>
+          <p class="tutorial-ref"><span>相关教程</span><a href="../distributed-training/optimizers-in-a-sharded-world/#2-how-much-of-the-matrix-does-each-update-require">第 09 章 §2 · 矩阵分片后，优化器需要哪些数据？</a></p>
         </section>
         <section class="chapter" id="s5">
           <div class="chapter-heading">
@@ -168,6 +171,7 @@
           </p>
           <p>复现时可以同时记录延迟梯度与当前梯度的夹角，以及每步耗时。前者检验方向是否更可靠，后者判断额外的旋转成本有没有抵消步数收益。</p>
 
+          <p class="tutorial-ref"><span>相关教程</span><a href="training.html#pipe">四卡 GPipe 实验 · 对照理想气泡与单步实测耗时</a></p>
           <p>
             <span>论文原文</span> · <a href="https://arxiv.org/abs/2602.03515">arXiv</a> · <a href="https://arxiv.org/pdf/2602.03515">PDF ↗</a>
           </p>

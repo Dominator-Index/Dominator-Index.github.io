@@ -58,6 +58,7 @@
           <h1>Fresco</h1>
           <p class="hero-deck">FRESCO: A Novel Consistency Control for Asynchronous Pipeline Parallel Training</p>
           <div class="hero-meta">Dongyeop Lee, Namhoon Lee</div>
+          <p class="tutorial-ref"><span>相关教程</span><a href="./#async-pipeline">异步流水线并行 · 为什么梯度回来时权重已经变了？</a></p>
         </section>
         <section class="chapter" id="s1">
           <div class="chapter-heading">
@@ -71,6 +72,7 @@
             想象 GPU 0 已经把第 3 个微批次的激活发给 GPU 1。此时第 1 个微批次的梯度返回，优化器准备修改 GPU 0 的权重。等第 3
             批的梯度回来，它还能和新权重一起使用吗？
           </p>
+          <p class="tutorial-ref"><span>相关教程</span><a href="./#pipeline">同步流水线动画 · 跟随同一个微批次完成前向和反向</a></p>
           <figure>
             <a href="flow-fig.png"><img src="flow-fig.png" alt="Fresco · Fig. 1" /></a>
             <figcaption>Dongyeop Lee, Namhoon Lee · Fig. 1</figcaption>
@@ -100,6 +102,7 @@
           <p>
             只要 $h_1=h_0$，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。
           </p>
+          <p class="tutorial-ref"><span>相关教程</span><a href="../distributed-training/one-matrix-two-cuts/#3-backward-pass-locating-every-communication">第 05 章 §3 · 线性层如何计算输入梯度和权重梯度</a></p>
         </section>
         <section class="chapter" id="s3">
           <div class="chapter-heading">
@@ -160,6 +163,7 @@
             MB。这里比较的是额外状态。节省的代价是主动放弃部分更新方向。如果这些方向恰好对学习很重要，下一篇 Basis Rotation 给出了另一种思路。
           </p>
 
+          <p class="tutorial-ref"><span>相关教程</span><a href="training.html#pipe">四卡 GPipe 实验 · 对照理想气泡与单步实测耗时</a></p>
           <p>
             <span>论文原文</span> · <a href="https://arxiv.org/abs/2611.11238">arXiv</a> · <a href="https://arxiv.org/pdf/2611.11238">PDF ↗</a>
           </p>

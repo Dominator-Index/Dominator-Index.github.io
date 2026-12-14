@@ -89,3 +89,13 @@ window.KV_TRANSLATIONS = {
   "复现时可以同时记录延迟梯度与当前梯度的夹角，以及每步耗时。前者检验方向是否更可靠，后者判断额外的旋转成本有没有抵消步数收益。":
     "For replication, log both the angle between delayed and fresh gradients and the time per step. The first tests directional reliability. The second reveals whether rotation overhead cancels the savings in steps.",
 };
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "相关教程": "Tutorial",
+  "异步流水线并行 · 为什么梯度回来时权重已经变了？": "Asynchronous pipeline parallelism · Why can weights change before backward?",
+  "同步流水线动画 · 跟随同一个微批次完成前向和反向": "Synchronous pipeline animation · Follow one microbatch through both passes",
+  "第 05 章 §3 · 线性层如何计算输入梯度和权重梯度": "Chapter 05 §3 · Input and weight gradients in a linear layer",
+  "四卡 GPipe 实验 · 对照理想气泡与单步实测耗时": "Four-GPU GPipe experiment · Compare ideal bubbles with measured step time",
+  "第 08 章 §3 · 一次训练更新中保存的 Adam 状态": "Chapter 08 §3 · Adam state across a training step",
+  "第 09 章 §2 · 矩阵分片后，优化器需要哪些数据？": "Chapter 09 §2 · Which matrix entries does a sharded optimizer need?"
+});
