@@ -2062,3 +2062,16 @@ html[lang="en"] .sidebar nav a {
   padding-block: 1rem;
 }
 .in-depth .subtopic { margin-block: 2rem; }
+.equation:has([data-tex]) {
+  display: block;
+  padding: 12px;
+  font-size: clamp(14px, 1.7vw, 18px);
+  overflow-x: auto;
+}
+.equation [data-tex] {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+.equation [data-tex] .katex-display { margin: .55em 0; }
+main .katex { font-size: 1.08em; }

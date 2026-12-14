@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="styles.css" />
     <script defer src="training-translations.js"></script>
     <link rel="stylesheet" href="training.css" />
+    <script defer src="../kv-cache/katex.min.js"></script>
     <script defer src="../kv-cache/i18n.js"></script>
     <script defer src="training.js"></script>
     <script defer src="shell.js"></script>
+    <link rel="stylesheet" href="../kv-cache/katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -114,7 +116,7 @@
             设八张卡各有一个 80 MB 的梯度桶。环形 All-Reduce 把桶切成八块。Reduce-Scatter
             每轮向邻居发送一块并累加收到的部分和。七轮后，每张卡拥有一块完整的和。All-Gather 再用七轮把八块拼回去。
           </p>
-          <div class="callout"><p>2 × (N − 1) × S / N = 2 × 7 × 10 MB = 140 MB</p></div>
+          <div class="equation"><span data-tex>2\frac{N-1}{N}S=2\times 7\times 10\,\mathrm{MB}=140\,\mathrm{MB}</span></div>
           <p>这是每卡发送量，接收量相同。时间还取决于链路带宽、每轮启动延迟，以及通信能否藏在计算里。</p>
           <a href="../../tutorials/distributed-training/the-price-of-all-reduce/">完整章节（英文） →</a>
         </section>
@@ -146,7 +148,7 @@
           </div>
           <p>
             回到第一张图。ZeRO-1 均分主权重和优化器状态，ZeRO-2 再分梯度，ZeRO-3
-            连低精度参数也分。按上面的假设，每个参数在每卡上的平均字节数依次为 4 + 12/N、2 + 14/N、16/N。
+            连低精度参数也分。按上面的假设，每个参数在每卡上的平均字节数依次为 $4+\frac{12}{N}$、$2+\frac{14}{N}$、$\frac{16}{N}$。
           </p>
           <p>
             以 ZeRO-2 为例，Reduce-Scatter 把求和后的梯度送到负责该分片的卡。各卡独立更新，再用 All-Gather
@@ -185,7 +187,7 @@
             可以本地计算。沿行切第二层权重，让每张卡恰好消费自己的特征，再把输出相加。
           </p>
           <div class="callout">
-            <p>GPU 0 → GeLU(XA₀) B₀ = Y₀<br />GPU 1 → GeLU(XA₁) B₁ = Y₁<br />All-Reduce → Y₀ + Y₁</p>
+            <div class="equation"><span data-tex>Y_0=\operatorname{GeLU}(XA_0) B_0</span><span data-tex>Y_1=\operatorname{GeLU}(XA_1) B_1</span><span data-tex>\operatorname{AllReduce}_{\mathrm{sum}}\to Y_0+Y_1</span></div>
           </div>
           <p>这样前向无需收集膨胀后的隐藏层。反向计算输入梯度时还要合并各卡贡献，因此 TP 对组内带宽很敏感。</p>
           <a href="../../tutorials/distributed-training/one-matrix-two-cuts/">完整章节（英文） →</a>
@@ -229,7 +231,7 @@
             <div id="times"></div>
           </div>
           <p>
-            每行代表一个阶段。假设时隙等长且传输免费，前向和反向各用 m + 3 个时隙，其中各有 3 个空闲。气泡占比为 3/(m + 3)。同步 1F1B
+            每行代表一个阶段。假设时隙等长且传输免费，前向和反向各用 $m+3$ 个时隙，其中各有 3 个空闲。气泡占比为 $\frac{3}{m+3}$。同步 1F1B
             让反向更早开始，可以提前释放激活，在这个模型下气泡占比相同。
           </p>
           <p>

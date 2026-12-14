@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="styles.css" />
     <script defer src="paper-demo.js"></script>
     <script defer src="paper-translations.js"></script>
+    <script defer src="../kv-cache/katex.min.js"></script>
     <script defer src="../kv-cache/i18n.js"></script>
     <link rel="stylesheet" href="papers.css" />
     <script defer src="shell.js"></script>
+    <link rel="stylesheet" href="../kv-cache/katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -69,9 +71,9 @@
           <p>
             考虑一段狭长的损失谷。沿谷底走时，晚一步收到的梯度可能仍然指向正确方向。横跨谷底时，旧梯度却可能把你推得更远。异步流水线前段等待反向的时间更长，期间还在连续更新，这种差别会被放大。
           </p>
-          <div class="equation">g(wₜ) − g(wₜ₋τ) ≈ H(wₜ₋τ) (wₜ − wₜ₋τ)</div>
+          <div class="equation"><span data-tex>g(w_t)-g(w_{t-\tau})\approx H(w_{t-\tau})(w_t-w_{t-\tau})</span></div>
           <p>
-            对同一个损失在旧位置做一阶展开。τ 是延迟的更新次数，H 是
+            对同一个损失在旧位置做一阶展开。$\tau$ 是延迟的更新次数，H 是
             Hessian。两次更新即使移动相同距离，在高曲率方向上的梯度也会变化得更快。这个局部近似隔离了参数漂移，实际训练还有采样噪声。
           </p>
         </section>
@@ -111,7 +113,7 @@
             <div id="drawing"></div>
             <output id="readout"></output><small>教学示例，数值由下方公式计算。</small>
           </div>
-          <div class="equation">H = R diag(9, 1) Rᵀ</div>
+          <div class="equation"><span data-tex>H=R\operatorname{diag}(9,1)R^{\mathsf T}</span></div>
           <p>
             这里 R 是旋转矩阵。45° 时两个对角元都是 5，非对角元是 4。只看对角线，两轴看起来同样陡。转回 0° 后非对角元消失，9 和 1
             的差别显露出来。90° 仅仅交换两轴，也完全对齐。
@@ -130,13 +132,13 @@
             把整个网络的 Hessian 存下来代价太大。论文算法 1 和 2 按权重矩阵处理。设 G 是收到的矩阵梯度，M 是在原坐标中维护的一阶动量，U 和 V
             分别表示行、列空间的正交基。
           </p>
-          <div class="equation">G̃ = Uᵀ G V M̃ = Uᵀ M V</div>
-          <p>先旋转梯度和动量。在新坐标里用平方梯度的指数滑动平均 S 做逐元素缩放，再映射回原空间。下面省去偏差校正和权重衰减，η 为学习率。</p>
-          <div class="equation">Sₜ = β₂ Sₜ₋₁ + (1 − β₂) G̃ₜ²</div>
-          <div class="equation">ΔW = −η U [M̃ₜ / (√Sₜ + ε)] Vᵀ</div>
+          <div class="equation"><span data-tex>\widetilde G=U^{\mathsf T}GV,\quad \widetilde M=U^{\mathsf T}MV</span></div>
+          <p>先旋转梯度和动量。在新坐标里用平方梯度的指数滑动平均 S 做逐元素缩放，再映射回原空间。下面省去偏差校正和权重衰减，$\eta$ 为学习率。</p>
+          <div class="equation"><span data-tex>S_t=\beta_2 S_{t-1}+(1-\beta_2)\widetilde G_t^{\,2}</span></div>
+          <div class="equation"><span data-tex>\Delta W=-\eta\, U\left[\frac{\widetilde M_t}{\sqrt{S_t}+\varepsilon}\right]V^{\mathsf T}</span></div>
           <p>
-            若去掉逐元素缩放，正交变换就会相消。真正改变更新的是在哪个坐标系里做缩放。二阶方案用 GGᵀ 和 GᵀG 的滑动平均估计基，一阶方案改用 MMᵀ 和
-            MᵀM。只旋转一侧时，令 V 为单位矩阵即可。
+            若去掉逐元素缩放，正交变换就会相消。真正改变更新的是在哪个坐标系里做缩放。二阶方案用 $GG^{\mathsf T}$ 和 $G^{\mathsf T}G$ 的滑动平均估计基，一阶方案改用 $MM^{\mathsf T}$ 和
+            $M^{\mathsf T}M$。只旋转一侧时，令 V 为单位矩阵即可。
           </p>
           <p>
             定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher
@@ -152,7 +154,7 @@
             <a href="result-fig.png"><img src="result-fig.png" alt="Basis Rotation · Fig. 5" /></a>
             <figcaption>Hyunji Jung, Sungbin Shin, Namhoon Lee · Fig. 5</figcaption>
             <p>
-              固定 95M 模型。图 5b 固定 P = 32，比较达到同一训练损失的步数，作者报告比该图最强基线少 71.6%。图 5c–e 改问同一种方法从 1 段扩到 32
+              固定 95M 模型。图 5b 固定 $P=32$，比较达到同一训练损失的步数，作者报告比该图最强基线少 71.6%。图 5c–e 改问同一种方法从 1 段扩到 32
               段会慢多少。按正文图中标注，PipeDream-LR、Nesterov 和 Basis Rotation 的步数比分别为 4.24、5.43 和 1.27。
             </p>
           </figure>

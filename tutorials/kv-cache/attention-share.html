@@ -12,8 +12,10 @@
     <script defer src="resources.js"></script>
     <script defer src="translations.js"></script>
     <script defer src="attention-share-translations.js"></script>
+    <script defer src="katex.min.js"></script>
     <script defer src="i18n.js"></script>
     <script defer src="attention-share.js"></script>
+    <link rel="stylesheet" href="katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -94,11 +96,7 @@
             对某一层、某一个 attention 头，当前 Query 与各个可见 Key 计算匹配分数 z。softmax 将这些分数转成权重 α，再用这些权重对 Value 求和。
             <a class="cite" href="#ref-P01">[P01]</a> <a class="cite" href="#ref-W01">[W01]</a>
           </p>
-          <div class="equation compact">
-            <span>z<sub>k</sub> = q · k<sub>k</sub> / √d<sub>h</sub></span
-            ><span>α<sub>k</sub> = exp(z<sub>k</sub>) / Σ<sub>j</sub> exp(z<sub>j</sub>)</span
-            ><strong>o = Σ<sub>k</sub> α<sub>k</sub> v<sub>k</sub></strong>
-          </div>
+          <div class="equation"><span data-tex>z_k=\frac{q\cdot k_k}{\sqrt{d_h}},\quad \alpha_k=\frac{\exp(z_k)}{\sum_j\exp(z_j)},\quad o=\sum_k \alpha_k v_k</span></div>
           <div class="callout" id="score-weight-note">
             <strong>先分清 zₖ 与 αₖ</strong>
             <p>
@@ -114,11 +112,7 @@
             如果 region R₁ 包含两个 token，它们的权重分别是 0.05 和 0.10，那么 R₁ 的 attention share 就是 15%。本页先把所有可见 token 划分到互不重叠的
             region，因此所有区域占比合计为 100%。
           </p>
-          <div class="equation compact">
-            <strong
-              >Share(R<sub>p</sub>) = 100% × Σ<sub>k ∈ R<sub>p</sub></sub> α<sub>k</sub></strong
-            ><span>R₁: 5% + 10% = 15%　 R₂: 10% + 15% = 25%　 R₃: 25% + 35% = 60%</span>
-          </div>
+          <div class="equation"><span data-tex>\operatorname{Share}(R_p)=100\%\times\sum_{k\in R_p}\alpha_k</span><span data-tex>R_1:5\%+10\%=15\%,\quad R_2:10\%+15\%=25\%</span><span data-tex>R_3:25\%+35\%=60\%</span></div>
           <p>
             在这个例子中，R₃ 获得了当前 attention 权重的 60%。Value 的数值、方向以及后续网络计算共同决定最终输出，实际任务表现还需要结合生成结果评估。
           </p>
@@ -198,25 +192,20 @@
           <h3>跨层、跨头、跨 Query 怎样统计？</h3>
           <p>
             01–02 节展示的是单层、单头、单步 Query 对全部可见 Key 的一份 100% 分配。真实模型有 L 层、H 个注意力头，DynamicKV 还会在一个时间窗口内统计
-            Query 集合 Qₜ。因此，需要把单次分配扩展到跨层、跨头和跨 Query 的汇总。
+            Query 集合 $Q_t$。因此，需要把单次分配扩展到跨层、跨头和跨 Query 的汇总。
           </p>
           <p>
-            对每个 Query，所有层和头在全部可见 Key 上的权重总量为 L×H。整个窗口累加后的总量为 |Qₜ|×L×H，除以这个总量即可得到 0%–100% 的平均占比。公式
-            (2) 先对 |Qₜ| 个 Query 取平均，因此将 A 转成占比时，只需再除以 L×H。
+            对每个 Query，所有层和头在全部可见 Key 上的权重总量为 L×H。整个窗口累加后的总量为 $|Q_t|\times L\times H$，除以这个总量即可得到 0%–100% 的平均占比。公式
+            (2) 先对 |$Q_t$| 个 Query 取平均，因此将 A 转成占比时，只需再除以 L×H。
           </p>
           <p>
             论文 §4.2、公式 (2) 定义了下一统计区间的区域 attention mass：先对区域内 token、各层和各头求和，再对区间内 Query
             数取平均。区域内部采用总和，便于评估整个区域的精度分配。 <a class="cite" href="#ref-P11">[P11]</a>
           </p>
-          <div class="equation compact">
-            <strong
-              >A<sub>p,t</sub><sup>next</sup> = (1 / |Q<sub>t</sub>|) Σ<sub>q ∈ Q<sub>t</sub></sub> Σ<sub>ℓ,h</sub> Σ<sub>k ∈ K<sub>p</sub></sub>
-              α<sub>ℓhqk</sub></strong
-            >
-          </div>
+          <div class="equation"><span data-tex>A_{p,t}^{\mathrm{next}}=\frac{1}{\lvert Q_t\rvert}\sum_{q\in Q_t}\sum_{\ell,h}\sum_{k\in K_p}\alpha_{\ell h q k}</span></div>
           <p>
             在各 region 互不重叠、完整覆盖每个 Query 的可见位置，且统计固定 L 层、H 个头时，平均占比为
-            100%×Aₚ,ₜⁿᵉˣᵗ/(L×H)。若只追踪部分历史区域，要注明分母仍是全部可见位置，还是仅在选定区域内重新归一化。
+            $100\%\times A_{p,t}^{\mathrm{next}}/(L\times H)$。若只追踪部分历史区域，要注明分母仍是全部可见位置，还是仅在选定区域内重新归一化。
           </p>
 
           <h3>把观测值连接到 DynamicKV 的预测</h3>

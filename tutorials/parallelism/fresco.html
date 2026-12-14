@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="styles.css" />
     <script defer src="paper-demo.js"></script>
     <script defer src="paper-translations.js"></script>
+    <script defer src="../kv-cache/katex.min.js"></script>
     <script defer src="../kv-cache/i18n.js"></script>
     <link rel="stylesheet" href="papers.css" />
     <script defer src="shell.js"></script>
+    <link rel="stylesheet" href="../kv-cache/katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -87,17 +89,16 @@
             <h2>梯度依赖哪个输出？</h2>
           </div>
           <p>
-            固定本段输入 x 和下游损失函数 ℓ。前向输出 h₀ = f(W,x)，下游返回 e₀ = ∇ℓ(h₀)。更新后令 h₁ = f(W′,x)，J₁
+            固定本段输入 x 和下游损失函数 $\ell$。前向输出 $h_0=f(W,x)$，下游返回 $e_0=\nabla\ell(h_0)$。更新后令 $h_1=f(W',x)$，$J_1$
             是新参数处输出对参数的雅可比矩阵。
           </p>
-          <div class="equation">g_used − g_fresh = J₁ᵀ [∇ℓ(h₀) − ∇ℓ(h₁)]</div>
+          <div class="equation"><span data-tex>g_{\mathrm{used}}-g_{\mathrm{fresh}}=J_1^{\mathsf T}\!\left[\nabla\ell(h_0)-\nabla\ell(h_1)\right]</span></div>
           <p>
-            用一个标量例子检查这个差别。取 ℓ(h) = (h − 1)² / 2。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是
+            用一个标量例子检查这个差别。取 $\ell(h)=\frac{(h-1)^2}{2}$。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是
             −0.5。这时旧信号连方向都错了。
           </p>
           <p>
-            只要 h₁ =
-            h₀，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。
+            只要 $h_1=h_0$，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。
           </p>
         </section>
         <section class="chapter" id="s3">
@@ -106,8 +107,8 @@
             <h2>动手投影一次更新</h2>
           </div>
           <p>
-            怎样改了权重却不改输出？令 y = w₁x₁ + w₂x₂。假设等待反向的输入是 (1, 0)，输出只由 w₁ 决定。此时完全可以更新
-            w₂。把坐标轴换到输入方向上，这个观察就适用于任意非零输入。
+            怎样改了权重却不改输出？令 $y=w_1x_1+w_2x_2$。假设等待反向的输入是 (1, 0)，输出只由 $w_1$ 决定。此时完全可以更新
+            $w_2$。把坐标轴换到输入方向上，这个观察就适用于任意非零输入。
           </p>
           <p>
             取线性层的一行权重。绿色箭头是优化器提出的单位更新，虚线是要保护的输入方向
@@ -118,10 +119,9 @@
             <div id="drawing"></div>
             <output id="readout"></output><small>教学示例，数值由下方公式计算。</small>
           </div>
-          <div class="equation">Δ′ = Δ − (ΔQ)Qᵀ</div>
+          <div class="equation"><span data-tex>\Delta'=\Delta-(\Delta Q)Q^{\mathsf T}</span></div>
           <p>
-            令 X 的列为在途输入，Q 是其列空间的一组正交归一基。要求 Δ′X = 0 等价于要求 Δ′Q =
-            0。每行更新都能拆成平行和垂直于该空间的两部分。只删掉平行分量，就在满足约束的所有更新中最小化了与原更新的 Frobenius 距离。
+            令 X 的列为在途输入，Q 是其列空间的一组正交归一基。要求 $\Delta' X=0$ 等价于要求 $\Delta' Q=0$。每行更新都能拆成平行和垂直于该空间的两部分。只删掉平行分量，就在满足约束的所有更新中最小化了与原更新的 Frobenius 距离。
           </p>
           <p>在 30° 时，原更新沿 q 的分量约为 0.866，投影后长度只剩 0.5。转到 90° 时，原更新本来就不影响该输入，全部保留。</p>
         </section>
@@ -132,7 +132,7 @@
           </div>
           <p>
             再来一个输入 (0, 1)，两个权重都不能动了。深流水线里等待反向的输入越多，这种冲突越可能发生。论文把严格约束放宽到最重要的 k
-            个方向。每批前向时提取少量主方向，反向完成后移除。每次更新前合并队列中的基，再计算 Δ − (ΔQ)Qᵀ，避免显式构造大投影矩阵。
+            个方向。每批前向时提取少量主方向，反向完成后移除。每次更新前合并队列中的基，再计算 $\Delta-(\Delta Q)Q^{\mathsf T}$，避免显式构造大投影矩阵。
           </p>
           <p>
             关键假设是许多 token 的激活集中在相近方向。这样少量方向就能覆盖大部分激活能量。未覆盖的方向仍会漂移。第 6 节指出，增加 k

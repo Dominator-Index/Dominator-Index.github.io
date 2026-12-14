@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="styles.css" />
     <script defer src="compute.js"></script>
     <script defer src="translations.js"></script>
+    <script defer src="../kv-cache/katex.min.js"></script>
     <script defer src="../kv-cache/i18n.js"></script>
     <script defer src="app.js"></script>
   <script defer src="shell.js"></script>
+    <link rel="stylesheet" href="../kv-cache/katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -229,7 +231,7 @@
           </div>
           <p>这里采用 GPipe，所有前向结束后再按微批次编号做反向。默认配置下，F1 在第 4 个时隙算完损失，B1 到第 8 个时隙才开始。各卡累积全部微批次的参数梯度，最后统一更新一次。</p>
           <p>示例中 Embedding 和 LM Head 各有一份独立权重。如果共享权重且首尾各存一个副本，更新前要把两处的梯度贡献相加，并保持副本一致。最终归一化和 LM Head 也占用算力和显存，所以均分 block 未必能均衡负载。</p>
-          <div class="equation">T<sub>F+B</sub> = (m + p − 1)(τ<sub>F</sub> + τ<sub>B</sub>) &nbsp; · &nbsp; idle fraction = (p − 1) / (m + p − 1)</div>
+          <div class="equation"><span data-tex>T_{\mathrm{F+B}}=(m+p-1)(\tau_F+\tau_B)</span><span data-tex>\text{Idle fraction}=\frac{p-1}{m+p-1}</span></div>
           <p>
             这个公式假设各 stage 用时相同，通信与调度额外成本为零。均衡的 GPipe
             前向与反向各自填充、排空流水线，也得到相同的空闲比例。真实运行还会受阶段不均衡、小矩阵效率、链路竞争和调度方式影响。
@@ -290,7 +292,7 @@
             普通层和专家层可以在同一批 GPU 上采用不同分组。EDP 表示同一专家的不同副本，ETP 表示一个专家内部的张量切分。MiniMax-01 §3.1
             用两种视角描述同一个 world size：
           </p>
-          <div class="equation">N = PP × DP × CP × TP<br />N = PP × EDP × ETP × EP</div>
+          <div class="equation"><span data-tex>N=\mathrm{PP}\times\mathrm{DP}\times\mathrm{CP}\times\mathrm{TP}</span><span data-tex>N=\mathrm{PP}\times\mathrm{EDP}\times\mathrm{ETP}\times\mathrm{EP}</span></div>
           <div class="callout">
             <p>
               这是 MiniMax-01 的分组定义。解读其他框架时先确认各个维度如何映射，再计算 GPU 总数。同一个专家的梯度在其 EDP

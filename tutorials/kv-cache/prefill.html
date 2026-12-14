@@ -15,9 +15,11 @@
     <script defer src="resources.js"></script>
     <script defer src="translations.js"></script>
     <script defer src="prefill-translations.js"></script>
+    <script defer src="katex.min.js"></script>
     <script defer src="i18n.js"></script>
     <script defer src="attention-matrix.js"></script>
     <script defer src="prefill.js"></script>
+    <link rel="stylesheet" href="katex.min.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
@@ -161,10 +163,7 @@
             使用。
             <a class="cite" href="#ref-P01">[P01]</a><a class="cite" href="#ref-P02">[P02]</a>
           </p>
-          <div class="equation compact">
-            <span>Q = HW<sub>Q</sub>　 K = HW<sub>K</sub>　 V = HW<sub>V</sub></span
-            ><strong>O = softmax(QKᵀ / √d<sub>h</sub> + M)V</strong>
-          </div>
+          <div class="equation"><span data-tex>Q=HW_Q,\quad K=HW_K,\quad V=HW_V</span><span data-tex>O=\operatorname{softmax}\left(\frac{QK^{\mathsf T}}{\sqrt{d_h}}+M\right)V</span></div>
           <p>
             对一个 attention 头，逻辑上的注意力矩阵有 P × P 个位置，其中 P(P+1)/2 个位置通过因果 mask。实际内核可以分块计算并融合
             softmax。FlashAttention 使用这种方式降低中间结果的显存读写。
@@ -293,9 +292,7 @@ while continue_generation(next_token):
             <a class="cite" href="#ref-W08">[W08]</a>
           </p>
           <h3>Prefill 后缓存有多大？</h3>
-          <div class="equation compact">
-            <strong>M<sub>KV</sub> = 2 × B × L × P × H<sub>KV</sub> × d<sub>h</sub> × b / 8 bytes</strong>
-          </div>
+          <div class="equation"><span data-tex>M_{\mathrm{KV}}=2BLP H_{\mathrm{KV}}d_h\frac{b}{8}\;\text{bytes}</span></div>
           <p>
             以 B=1、L=32、P=4096、Hkv=8、dh=128、FP16 为例，K/V 载荷是 0.5 GiB。P 增加到 8192 时是 1
             GiB。完整显存规划还需计入权重、激活、工作区和分配器开销。

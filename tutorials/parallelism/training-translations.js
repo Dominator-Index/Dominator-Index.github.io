@@ -49,8 +49,8 @@ window.KV_TRANSLATIONS = {
   "DDP 把梯度装进桶。最后几层的梯度先就绪，可以边做归约边算前面的层。桶太小会频繁启动通信，太大又要等更多层。看时间线时，先量反向结束后还剩多长的通信尾巴，再调桶大小。":
     "DDP groups gradients into buckets. Gradients near the output arrive early, so reduction can overlap backward in earlier layers. Tiny buckets incur launch costs. Large ones wait for more layers. Measure the communication tail after backward before tuning bucket size.",
   "分片后谁负责更新？": "Who owns each update?",
-  "回到第一张图。ZeRO-1 均分主权重和优化器状态，ZeRO-2 再分梯度，ZeRO-3 连低精度参数也分。按上面的假设，每个参数在每卡上的平均字节数依次为 4 + 12/N、2 + 14/N、16/N。":
-    "Return to the first chart. ZeRO-1 partitions master weights and optimizer state. ZeRO-2 also partitions gradients. ZeRO-3 adds low-precision weights. Under our assumptions the average bytes per parameter per GPU are 4 + 12/N, 2 + 14/N and 16/N respectively.",
+  "回到第一张图。ZeRO-1 均分主权重和优化器状态，ZeRO-2 再分梯度，ZeRO-3 连低精度参数也分。按上面的假设，每个参数在每卡上的平均字节数依次为 $4+\\frac{12}{N}$、$2+\\frac{14}{N}$、$\\frac{16}{N}$。":
+    "Return to the first chart. ZeRO-1 partitions master weights and optimizer state. ZeRO-2 also partitions gradients. ZeRO-3 adds low-precision weights. Under our assumptions the average bytes per parameter per GPU are $4+\\frac{12}{N}$, $2+\\frac{14}{N}$ and $\\frac{16}{N}$ respectively.",
   "以 ZeRO-2 为例，Reduce-Scatter 把求和后的梯度送到负责该分片的卡。各卡独立更新，再用 All-Gather 交换新权重。这样每张卡只维护自己负责的动量。":
     "With ZeRO-2, reduce-scatter delivers each reduced gradient shard to its owner. Ranks update locally and all-gather the new weights. Each rank keeps moments only for its own shard.",
   "账面装得下，为什么还会溢出？": "Why can a model that fits still run out of memory?",
@@ -71,8 +71,8 @@ window.KV_TRANSLATIONS = {
   "气泡缩小，单步却变慢了": "Smaller bubbles can mean slower steps",
   "下面复现完整章节中的四卡 GPipe 实验。总批量固定为 8192 行，每个阶段有六层宽度为 4096 的 Linear + GeLU。拖动滑块，比较理想调度和实测耗时。":
     "Explore the original four-GPU GPipe measurements. The batch stays at 8,192 rows, with six Linear + GeLU layers of width 4,096 per stage. Move the slider to compare the ideal schedule with measured time.",
-  "每行代表一个阶段。假设时隙等长且传输免费，前向和反向各用 m + 3 个时隙，其中各有 3 个空闲。气泡占比为 3/(m + 3)。同步 1F1B 让反向更早开始，可以提前释放激活，在这个模型下气泡占比相同。":
-    "Each row represents one stage. With equal slots and free transfers, forward and backward each take m + 3 slots, three idle per stage. The bubble fraction is 3/(m + 3). Synchronous 1F1B starts backward earlier to release activations sooner, with the same ideal bubble fraction.",
+  "每行代表一个阶段。假设时隙等长且传输免费，前向和反向各用 $m+3$ 个时隙，其中各有 3 个空闲。气泡占比为 $\\frac{3}{m+3}$。同步 1F1B 让反向更早开始，可以提前释放激活，在这个模型下气泡占比相同。":
+    "Each row represents one stage. With equal slots and free transfers, forward and backward each take $m+3$ slots, three idle per stage. The bubble fraction is $\\frac{3}{m+3}$. Synchronous 1F1B starts backward earlier to release activations sooner, with the same ideal bubble fraction.",
   "从 8 切到 32，单个微批次从 1024 行缩到 256 行。更小的矩阵乘法和更多次通信启动抵消了收益。这组测量中 8 最快，换模型或机器后需要重新测量。":
     "Going from 8 to 32 microbatches cuts each from 1,024 rows to 256. Smaller matrix products and extra transfer launches outweigh the savings. Eight wins in this sweep. Repeat the sweep for your model and hardware.",
   "权重为什么没有变化？": "Why did the weight stay put?",

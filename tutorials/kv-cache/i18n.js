@@ -19,9 +19,30 @@
     const node = walker.currentNode;
     if (node.parentElement.closest("script, style, noscript, [data-language-control]")) continue;
     const key = normalize(node.textContent);
-    if (Object.hasOwn(translations, key)) {
-      bindings.push({ node, original: node.textContent, english: translations[key] });
+    if (Object.hasOwn(translations, key) || /\$[^$]+\$/.test(key)) {
+      bindings.push({ node, original: node.textContent, english: translations[key] ?? key });
     }
+  }
+  // A stable wrapper lets a language change replace inline math without losing the binding.
+  for (const binding of bindings) {
+    if (!binding.original.includes("$") && !binding.english.includes("$")) continue;
+    const span = document.createElement("span");
+    binding.node.replaceWith(span);
+    binding.node = span;
+  }
+  for (const element of document.querySelectorAll("[data-tex]")) {
+    katex.render(element.textContent, element, {displayMode: !!element.closest(".equation")});
+  }
+  function inlineMath(node, text) {
+    node.replaceChildren();
+    text.split("$").forEach((part, i) => {
+      if (i % 2 === 0) node.append(part);
+      else {
+        const span = document.createElement("span");
+        katex.render(part, span);
+        node.append(span);
+      }
+    });
   }
   document.querySelectorAll("*").forEach((node) => {
     if (node.closest("[data-language-control]")) return;
@@ -44,6 +65,7 @@
     bindings.forEach(({ node, attribute, original, english }) => {
       const value = language === "en" ? english : original;
       if (attribute) node.setAttribute(attribute, value);
+      else if (node.nodeType === Node.ELEMENT_NODE) inlineMath(node, value);
       else node.textContent = language === "en" ? " " + value + " " : value;
     });
     const toEnglish = language === "zh";

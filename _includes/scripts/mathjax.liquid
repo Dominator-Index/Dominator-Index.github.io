@@ -5,6 +5,9 @@
       window.MathJax = {
         tex: {
           tags: 'ams',
+          {% if page.layout == 'training' or page.collection == 'training' %}
+          inlineMath: [['$', '$'], ['\\(', '\\)']],
+          {% endif %}
         },
       };
     </script>

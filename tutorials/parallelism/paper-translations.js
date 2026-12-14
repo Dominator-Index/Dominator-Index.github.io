@@ -18,25 +18,25 @@ window.KV_TRANSLATIONS = {
   "保存前向时的权重可以重建当时的导数链，但算出的梯度仍要用在更新后的模型上。预测未来权重则依赖预测精度。Fresco 把干预时机提前到每次写入权重时。":
     "Stashing weights can reconstruct the original derivative chain, but the resulting gradient still applies to an older model. Predicting future weights introduces prediction error. Fresco intervenes when each update is written.",
   "梯度依赖哪个输出？": "Which output did backward see?",
-  "固定本段输入 x 和下游损失函数 ℓ。前向输出 h₀ = f(W,x)，下游返回 e₀ = ∇ℓ(h₀)。更新后令 h₁ = f(W′,x)，J₁ 是新参数处输出对参数的雅可比矩阵。":
-    "Hold the stage input x and downstream loss ℓ fixed. Forward produces h₀ = f(W,x) and downstream returns e₀ = ∇ℓ(h₀). After an update let h₁ = f(W′,x) and let J₁ be the output Jacobian with respect to the new parameters.",
-  "用一个标量例子检查这个差别。取 ℓ(h) = (h − 1)² / 2。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是 −0.5。这时旧信号连方向都错了。":
-    "Check the sign with a scalar loss ℓ(h) = (h − 1)² / 2. At the old output 2 the returned derivative is +1. If an update moves the output to 0.5, recomputing gives −0.5. The old signal now points the wrong way.",
-  "只要 h₁ = h₀，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。":
-    "If h₁ = h₀, the bracket vanishes. Different parameters can produce the same output for these inputs. This is a local sufficient condition. If downstream parameters also move, this identity alone cannot guarantee agreement with full-model recomputation.",
+  "固定本段输入 x 和下游损失函数 $\\ell$。前向输出 $h_0=f(W,x)$，下游返回 $e_0=\\nabla\\ell(h_0)$。更新后令 $h_1=f(W',x)$，$J_1$ 是新参数处输出对参数的雅可比矩阵。":
+    "Hold the stage input x and downstream loss $\\ell$ fixed. Forward produces $h_0=f(W,x)$ and downstream returns $e_0=\\nabla\\ell(h_0)$. After an update let $h_1=f(W',x)$ and let $J_1$ be the output Jacobian with respect to the new parameters.",
+  "用一个标量例子检查这个差别。取 $\\ell(h)=\\frac{(h-1)^2}{2}$。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是 −0.5。这时旧信号连方向都错了。":
+    "Check the sign with a scalar loss $\\ell(h)=\\frac{(h-1)^2}{2}$. At the old output 2 the returned derivative is +1. If an update moves the output to 0.5, recomputing gives −0.5. The old signal now points the wrong way.",
+  "只要 $h_1=h_0$，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。":
+    "If $h_1=h_0$, the bracket vanishes. Different parameters can produce the same output for these inputs. This is a local sufficient condition. If downstream parameters also move, this identity alone cannot guarantee agreement with full-model recomputation.",
   动手投影一次更新: "Project an update",
-  "怎样改了权重却不改输出？令 y = w₁x₁ + w₂x₂。假设等待反向的输入是 (1, 0)，输出只由 w₁ 决定。此时完全可以更新 w₂。把坐标轴换到输入方向上，这个观察就适用于任意非零输入。":
-    "How can weights change without changing an output? Take y = w₁x₁ + w₂x₂. For a pending input (1, 0), only w₁ determines the output. We can freely update w₂. Orient the axes along the input and this observation extends to any nonzero input.",
+  "怎样改了权重却不改输出？令 $y=w_1x_1+w_2x_2$。假设等待反向的输入是 (1, 0)，输出只由 $w_1$ 决定。此时完全可以更新 $w_2$。把坐标轴换到输入方向上，这个观察就适用于任意非零输入。":
+    "How can weights change without changing an output? Take $y=w_1x_1+w_2x_2$. For a pending input (1, 0), only $w_1$ determines the output. We can freely update $w_2$. Orient the axes along the input and this observation extends to any nonzero input.",
   "取线性层的一行权重。绿色箭头是优化器提出的单位更新，虚线是要保护的输入方向 q，紫色箭头是实际写入的更新。拖动夹角，看看保住输出需要放弃多少更新。":
     "Consider one row of a linear layer. Green shows a proposed unit update, the dashed line marks the protected input direction q, and purple shows the applied update. Vary the angle to see how much of the update survives.",
   更新与输入的夹角: "Angle between update and input",
-  "令 X 的列为在途输入，Q 是其列空间的一组正交归一基。要求 Δ′X = 0 等价于要求 Δ′Q = 0。每行更新都能拆成平行和垂直于该空间的两部分。只删掉平行分量，就在满足约束的所有更新中最小化了与原更新的 Frobenius 距离。":
-    "Let X contain in-flight inputs as columns and Q be an orthonormal basis for their span. Requiring Δ′X = 0 is equivalent to Δ′Q = 0. Split each update row into components parallel and perpendicular to the span. Removing only the parallel part minimizes Frobenius distance to the proposal among feasible updates.",
+  "令 X 的列为在途输入，Q 是其列空间的一组正交归一基。要求 $\\Delta' X=0$ 等价于要求 $\\Delta' Q=0$。每行更新都能拆成平行和垂直于该空间的两部分。只删掉平行分量，就在满足约束的所有更新中最小化了与原更新的 Frobenius 距离。":
+    "Let X contain in-flight inputs as columns and Q be an orthonormal basis for their span. Requiring $\\Delta' X=0$ is equivalent to $\\Delta' Q=0$. Split each update row into components parallel and perpendicular to the span. Removing only the parallel part minimizes Frobenius distance to the proposal among feasible updates.",
   "在 30° 时，原更新沿 q 的分量约为 0.866，投影后长度只剩 0.5。转到 90° 时，原更新本来就不影响该输入，全部保留。":
     "At 30° the component along q is about 0.866 and the projected length is only 0.5. At 90° the update already leaves that input unchanged and survives intact.",
   "保护多少方向？": "How many directions to protect?",
-  "再来一个输入 (0, 1)，两个权重都不能动了。深流水线里等待反向的输入越多，这种冲突越可能发生。论文把严格约束放宽到最重要的 k 个方向。每批前向时提取少量主方向，反向完成后移除。每次更新前合并队列中的基，再计算 Δ − (ΔQ)Qᵀ，避免显式构造大投影矩阵。":
-    "Add a second pending input (0, 1) and both weights are locked. More microbatches in flight make this conflict more likely. Fresco relaxes protection to k leading directions. A forward pass enqueues a small basis and backward retires it. Before each update the stage merges active bases and computes Δ − (ΔQ)Qᵀ without building a large projector.",
+  "再来一个输入 (0, 1)，两个权重都不能动了。深流水线里等待反向的输入越多，这种冲突越可能发生。论文把严格约束放宽到最重要的 k 个方向。每批前向时提取少量主方向，反向完成后移除。每次更新前合并队列中的基，再计算 $\\Delta-(\\Delta Q)Q^{\\mathsf T}$，避免显式构造大投影矩阵。":
+    "Add a second pending input (0, 1) and both weights are locked. More microbatches in flight make this conflict more likely. Fresco relaxes protection to k leading directions. A forward pass enqueues a small basis and backward retires it. Before each update the stage merges active bases and computes $\\Delta-(\\Delta Q)Q^{\\mathsf T}$ without building a large projector.",
   "关键假设是许多 token 的激活集中在相近方向。这样少量方向就能覆盖大部分激活能量。未覆盖的方向仍会漂移。第 6 节指出，增加 k 也会删除更多本来有用的更新，因此保护越强，训练未必越快。":
     "The bet is that many tokens concentrate their activation energy in similar directions. A small basis can then protect much of that energy. Uncovered directions still drift. Section 6 points out that increasing k also removes useful updates, so stronger protection may slow learning.",
   怎样读实验结果: "Reading the results",
@@ -51,8 +51,8 @@ window.KV_TRANSLATIONS = {
     "Back to four GPUs. After GPU 0 sends activations to GPU 1, it waits for forward and backward through three downstream stages. Even if stashed weights make the derivative exact, it describes an older model. Can we keep that late gradient useful?",
   "考虑一段狭长的损失谷。沿谷底走时，晚一步收到的梯度可能仍然指向正确方向。横跨谷底时，旧梯度却可能把你推得更远。异步流水线前段等待反向的时间更长，期间还在连续更新，这种差别会被放大。":
     "Imagine a narrow valley in the loss surface. Along the valley a gradient from one step ago can still point the right way. After crossing the valley floor, the same delay can push you farther away. Early pipeline stages keep updating while waiting longer for backward, magnifying the difference.",
-  "对同一个损失在旧位置做一阶展开。τ 是延迟的更新次数，H 是 Hessian。两次更新即使移动相同距离，在高曲率方向上的梯度也会变化得更快。这个局部近似隔离了参数漂移，实际训练还有采样噪声。":
-    "Expand the gradient of one loss around the old point. The delay τ counts updates and H is the Hessian. Equal displacement changes the gradient more along a high-curvature direction. This local approximation isolates parameter drift. Training also introduces sampling noise.",
+  "对同一个损失在旧位置做一阶展开。$\\tau$ 是延迟的更新次数，H 是 Hessian。两次更新即使移动相同距离，在高曲率方向上的梯度也会变化得更快。这个局部近似隔离了参数漂移，实际训练还有采样噪声。":
+    "Expand the gradient of one loss around the old point. The delay $\\tau$ counts updates and H is the Hessian. Equal displacement changes the gradient more along a high-curvature direction. This local approximation isolates parameter drift. Training also introduces sampling noise.",
   "为什么坐标轴会影响 Adam？": "Why axes matter for Adam",
   "先排除一种直觉解释。如果问题只由延迟步数决定，把同一条狭长的损失谷旋转一下，保持延迟不变，训练就不应该明显变差。作者在图 3 做了这个对照。":
     "If delay length alone determined the slowdown, rotating the same narrow loss valley while keeping delay fixed should barely matter. Figure 3 tests that prediction.",
@@ -73,15 +73,15 @@ window.KV_TRANSLATIONS = {
   "如何给权重矩阵换基？": "Changing basis for a weight matrix",
   "把整个网络的 Hessian 存下来代价太大。论文算法 1 和 2 按权重矩阵处理。设 G 是收到的矩阵梯度，M 是在原坐标中维护的一阶动量，U 和 V 分别表示行、列空间的正交基。":
     "Storing a network-wide Hessian is prohibitively expensive. Algorithms 1 and 2 work per weight matrix. Let G be the arriving gradient, M the first moment kept in the original coordinates, and U and V the orthogonal bases on the two sides.",
-  "先旋转梯度和动量。在新坐标里用平方梯度的指数滑动平均 S 做逐元素缩放，再映射回原空间。下面省去偏差校正和权重衰减，η 为学习率。":
-    "Rotate both gradient and momentum. Scale elementwise in this basis using S, the exponential average of squared rotated gradients, then map back. Here η is the learning rate. Bias correction and weight decay are omitted.",
-  "若去掉逐元素缩放，正交变换就会相消。真正改变更新的是在哪个坐标系里做缩放。二阶方案用 GGᵀ 和 GᵀG 的滑动平均估计基，一阶方案改用 MMᵀ 和 MᵀM。只旋转一侧时，令 V 为单位矩阵即可。":
-    "Without elementwise scaling the orthogonal transforms cancel. The choice of basis matters because scaling happens between them. The second-moment variant estimates bases from averages of GGᵀ and GᵀG. The momentum variant uses MMᵀ and MᵀM. Set V to the identity for a one-sided rotation.",
+  "先旋转梯度和动量。在新坐标里用平方梯度的指数滑动平均 S 做逐元素缩放，再映射回原空间。下面省去偏差校正和权重衰减，$\\eta$ 为学习率。":
+    "Rotate both gradient and momentum. Scale elementwise in this basis using S, the exponential average of squared rotated gradients, then map back. Here $\\eta$ is the learning rate. Bias correction and weight decay are omitted.",
+  "若去掉逐元素缩放，正交变换就会相消。真正改变更新的是在哪个坐标系里做缩放。二阶方案用 $GG^{\\mathsf T}$ 和 $G^{\\mathsf T}G$ 的滑动平均估计基，一阶方案改用 $MM^{\\mathsf T}$ 和 $M^{\\mathsf T}M$。只旋转一侧时，令 V 为单位矩阵即可。":
+    "Without elementwise scaling the orthogonal transforms cancel. The choice of basis matters because scaling happens between them. The second-moment variant estimates bases from averages of $GG^{\\mathsf T}$ and $G^{\\mathsf T}G$. The momentum variant uses $MM^{\\mathsf T}$ and $M^{\\mathsf T}M$. Set V to the identity for a one-sided rotation.",
   "定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher 表示这一假设。在该条件下双侧旋转最小化逐元素绝对值之和。实际训练用近似基，并需付出刷新和旋转开销。":
     "Theorem 3.1 assumes a Kronecker-factored empirical Fisher representation of the Hessian. Under that condition bilateral rotation minimizes the sum of absolute matrix entries. Training uses estimated bases and pays for refreshing and applying them.",
   "两个比值，两个问题": "Two ratios answer different questions",
-  "固定 95M 模型。图 5b 固定 P = 32，比较达到同一训练损失的步数，作者报告比该图最强基线少 71.6%。图 5c–e 改问同一种方法从 1 段扩到 32 段会慢多少。按正文图中标注，PipeDream-LR、Nesterov 和 Basis Rotation 的步数比分别为 4.24、5.43 和 1.27。":
-    "Hold the 95M model fixed. Figure 5b compares iterations to equal training loss at P = 32. The authors report 71.6% fewer steps than the strongest baseline in that panel. Panels 5c–e ask how much each method slows down going from 1 to 32 stages. The figure labels give step ratios of 4.24 for PipeDream-LR, 5.43 for Nesterov and 1.27 for Basis Rotation.",
+  "固定 95M 模型。图 5b 固定 $P=32$，比较达到同一训练损失的步数，作者报告比该图最强基线少 71.6%。图 5c–e 改问同一种方法从 1 段扩到 32 段会慢多少。按正文图中标注，PipeDream-LR、Nesterov 和 Basis Rotation 的步数比分别为 4.24、5.43 和 1.27。":
+    "Hold the 95M model fixed. Figure 5b compares iterations to equal training loss at $P=32$. The authors report 71.6% fewer steps than the strongest baseline in that panel. Panels 5c–e ask how much each method slows down going from 1 to 32 stages. The figure labels give step ratios of 4.24 for PipeDream-LR, 5.43 for Nesterov and 1.27 for Basis Rotation.",
   "举个换算例子。如果某种方法单段需要 1000 步，步数比 1.27 就意味着 32 段需要 1270 步。这个比值衡量算法对延迟的敏感度。它没有告诉我们每步要花几秒，也不能拿它和 Fresco 报告的耗时降幅直接比较。":
     "For example, a method taking 1,000 steps at one stage would need 1,270 at 32 stages with a ratio of 1.27. The ratio measures sensitivity to delay. It says nothing about seconds per step, so it cannot be compared directly with the elapsed-time saving in Fresco.",
   "回到同一个微批次。Fresco 在梯度回来前限制写入，尽量让已经发出的激活保持有效。Basis Rotation 改变写入的方向和尺度，尽量让优化轨迹少来回振荡。前者关注导数链能否接上，后者关注旧方向到现在还有没有用。":
