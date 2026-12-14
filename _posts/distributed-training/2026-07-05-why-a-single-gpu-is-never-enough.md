@@ -13,7 +13,7 @@ related_posts: false
 
 > A single GPU usually lacks both the memory and the compute needed to train a large model. This post explains those two limits through the 16Ψ memory ledger, then shows what each of the five parallelism dimensions splits. The rest of the series covers DP/DDP, ZeRO, FSDP, TP, SP/CP and PP one by one, with derivations, source-code references and experiments on an 8-GPU machine.
 
-**Series tutorial:** [Distributed training on eight GPUs](/tutorials/parallelism/training.html?lang=en) · [中文版](/tutorials/parallelism/training.html?lang=zh)
+**Series tutorial:** [Distributed training on eight GPUs](/tutorials/parallelism/training.html)
 
 **Interactive companion:** [Parallelism Lab · 中文 / English](/tutorials/parallelism/) connects this map to GPU groups, pipeline schedules, MoE routing, and configurations disclosed in technical reports. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) adds expert parallelism and the distinction between RL updates and rollout.
 

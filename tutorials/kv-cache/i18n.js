@@ -46,11 +46,10 @@
       if (attribute) node.setAttribute(attribute, value);
       else node.textContent = language === "en" ? " " + value + " " : value;
     });
-    document.querySelectorAll("[data-language]").forEach((button) => {
-      const selected = button.dataset.language === language;
-      button.setAttribute("aria-pressed", String(selected));
-      button.classList.toggle("active", selected);
-    });
+    const toEnglish = language === "zh";
+    toggle.lang = toEnglish ? "en" : "zh-CN";
+    toggle.setAttribute("aria-label", toEnglish ? "Switch to English" : "切换为中文");
+    toggle.querySelector("span").textContent = toEnglish ? "English" : "中文";
     const pageTitle = language === "en" ? document.documentElement.dataset.titleEn : document.documentElement.dataset.titleZh;
     document.title = (pageTitle || (language === "en" ? "KV Cache Lab · Interactive tutorial" : "KV Cache Lab · 交互式教程")) + " · Zhuoli Ouyang";
     try {
@@ -77,8 +76,7 @@
     },
     setLanguage,
   };
-  document.querySelectorAll("[data-language]").forEach((button) => {
-    button.addEventListener("click", () => setLanguage(button.dataset.language, true));
-  });
+  const toggle = document.querySelector(".language-switch");
+  toggle.addEventListener("click", () => setLanguage(language === "zh" ? "en" : "zh", true));
   setLanguage(language);
 })();

@@ -13,9 +13,7 @@ description: Interactive notes connecting machine learning concepts with systems
 
 A Chinese/English guide from causal attention to DynamicKV, with a language switch, six interactive experiments, a memory calculator, and a categorized reading library of 22 papers and 11 web resources. Topics include incremental decoding, MHA/MQA/GQA, PagedAttention, quantization, eviction, and prefix reuse. Numbered references include author and publication details, original links, and a BibTeX download.
 
-**中文 / English · 9 chapters · 6 experiments · 33 references**
-
-[中文]({{ '/tutorials/kv-cache/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/kv-cache/?lang=en' | relative_url }})
+**9 chapters · 6 experiments · 33 references**
 
 [Paper archive and reading notes](https://github.com/Dominator-Index/MLSystem/tree/main/KV-Cache/Tutorial)
 
@@ -37,12 +35,12 @@ Follow a request through prompt processing, KV cache construction, first-token s
 
 Assign 16 GPUs to parallel groups, inspect a pipeline one time slot at a time, and follow tokens through MoE expert routing. The guide connects the distributed-training blog series to pretraining, RL updates, rollout, and KV-cache placement, with version-specific evidence from technical reports.
 
-**中文 / English · 8 sections · 3 experiments · 11 references**
+**8 sections · 3 experiments · 11 references**
 
-[中文]({{ '/tutorials/parallelism/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/parallelism/?lang=en' | relative_url }}) · [Companion blog]({{ '/blog/2026/putting-dp-tp-pp-and-ep-together/' | relative_url }})
+[Companion blog]({{ '/blog/2026/putting-dp-tp-pp-and-ep-together/' | relative_url }})
 
 ### 02B · Distributed training on eight GPUs
 
-[**分布式训练教程**]({{ '/tutorials/parallelism/training.html?lang=zh' | relative_url }}) · [**Distributed training tutorial**]({{ '/tutorials/parallelism/training.html?lang=en' | relative_url }})
+[**Open the distributed training tutorial**]({{ '/tutorials/parallelism/training.html' | relative_url }})
 
 Can eight 80 GB GPUs train a 70B model? Compare DDP and ZeRO memory budgets, follow gradients through a ring, and explore why smaller pipeline bubbles can mean slower steps. Ten bilingual chapters link back to the original experiments.
