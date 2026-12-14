@@ -3,9 +3,9 @@
   const normalize = (text) => text.replace(/\s+/g, " ").trim();
   const translations = window.KV_TRANSLATIONS;
   const bindings = [];
-  let language = "zh";
+  let language = "en";
   try {
-    language = localStorage.getItem("kv-lab-language") === "en" ? "en" : "zh";
+    language = sessionStorage.getItem("tutorial-language") === "zh" ? "zh" : "en";
   } catch {
     /* The language switch also works without storage. */
   }
@@ -53,7 +53,7 @@
     const pageTitle = language === "en" ? document.documentElement.dataset.titleEn : document.documentElement.dataset.titleZh;
     document.title = (pageTitle || (language === "en" ? "KV Cache Lab · Interactive tutorial" : "KV Cache Lab · 交互式教程")) + " · Zhuoli Ouyang";
     try {
-      localStorage.setItem("kv-lab-language", language);
+      sessionStorage.setItem("tutorial-language", language);
     } catch {
       /* Optional. */
     }
