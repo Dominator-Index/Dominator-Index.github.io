@@ -1,17 +1,18 @@
 ---
-layout: post
+layout: training
+chapter: 7
+short_title: "GPipe, 1F1B and pipeline bubbles"
+overview: pipe
+permalink: /tutorials/distributed-training/the-geometry-of-pipeline-bubbles/
 title: "The Geometry Of Pipeline Bubbles"
 date: 2026-07-12 10:00:00
 description: "A derivation of the (p−1)/(m+p−1) pipeline-bubble fraction, how 1F1B reduces activation memory without changing that fraction, and measurements showing the per-microbatch costs omitted by the formula."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/07/fig-1-schedules.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
-> Pipeline bubbles come from dependencies between stages and microbatches. This post derives the fraction $(p-1)/(m+p-1)$, explains how 1F1B reduces activation memory without changing the bubble, and identifies the costs that the formula omits. A roughly 60-line GPipe implementation on 4 GPUs matches the formula within 0.9% at $m{=}1$.
+> Pipeline bubbles come from dependencies between stages and microbatches. This chapter derives the fraction $(p-1)/(m+p-1)$, explains how 1F1B reduces activation memory without changing the bubble, and identifies the costs that the formula omits. A roughly 60-line GPipe implementation on 4 GPUs matches the formula within 0.9% at $m{=}1$.
 
 **Interactive companion:** [change PP and microbatch counts in Distributed Systems](/tutorials/parallelism/#pipeline), then [see PP combined with DP and TP](/tutorials/parallelism/#mesh).
 
@@ -38,7 +39,7 @@ $$
 The formula gives three direct conclusions:
 
 1. **$m{=}1$ reduces to naive model parallelism** in panel (a). The bubble fraction is $(p-1)/p$, which means 75% idle time on 4 stages and 87.5% on 8 stages.
-2. **Increasing $m$ amortizes pipeline fill and drain.** Setting $m=4p$ gives a bubble near 19%, while $m=8p$ gives about 10%. Gradient accumulation already divides an optimizer step into multiple microbatches, so it naturally supplies the required $m$ (post #2).
+2. **Increasing $m$ amortizes pipeline fill and drain.** Setting $m=4p$ gives a bubble near 19%, while $m=8p$ gives about 10%. Gradient accumulation already divides an optimizer step into multiple microbatches, so it naturally supplies the required $m$ (chapter #2).
 3. **The idealized bubble fraction depends on schedule shape rather than kernel or link speed.** Faster operations shorten every slot but do not change the fraction of empty slots. Changing that fraction requires a different schedule.
 
 ## 3. 1F1B: the same bubble with lower activation memory
@@ -86,7 +87,7 @@ The measurements show three effects:
 
 [DeepSeek-V3 §3.2](https://arxiv.org/html/2412.19437v2#S3.SS2) reports 16-way PP, 64-way EP, and ZeRO-1 DP, with DualPipe to overlap computation and communication. [GLM-5 §2.4](https://arxiv.org/html/2602.15763v1#S2.SS4) describes interleaved PP together with gradient sharding and activation offloading. For post-training, [Hunyuan-TurboS §5](https://arxiv.org/html/2505.15431v1#S5) explicitly includes PP on the RL training side.
 
-These are version- and phase-specific disclosures. RL rollout can use a different layout from parameter updates. In PP inference, each stage usually retains KV for its local layers. [The synthesis post](/blog/2026/putting-dp-tp-pp-and-ep-together/) connects these cases to expert routing and KV-cache placement.
+These are version- and phase-specific disclosures. RL rollout can use a different layout from parameter updates. In PP inference, each stage usually retains KV for its local layers. [The synthesis post](/tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/) connects these cases to expert routing and KV-cache placement.
 
 ## 7. Summary
 
@@ -95,19 +96,19 @@ These are version- and phase-specific disclosures. RL rollout can use a differen
 3. 1F1B keeps the same idealized bubble fraction while reducing activation memory from O(m) to O(p). It changes peak memory without changing the schedule length.
 4. Point-to-point latency, kernel launches and small-GEMM inefficiency create an optimal finite $m$. The geometric bubble formula captures dependency idle time but not these per-microbatch costs.
 
-**Next comes mixed precision and the numerical role of bf16 and fp32.** Earlier posts used FSDP's `MixedPrecisionPolicy`, fp32 master parameters in ZeRO and fp32 gradient reductions without explaining their numerical purpose. The next post explains why computation can use bf16 while optimizer state remains fp32, and why fp16 requires loss scaling while bf16 usually does not.
+**Next comes mixed precision and the numerical role of bf16 and fp32.** Earlier chapters used FSDP's `MixedPrecisionPolicy`, fp32 master parameters in ZeRO and fp32 gradient reductions without explaining their numerical purpose. The next chapter explains why computation can use bf16 while optimizer state remains fp32, and why fp16 requires loss scaling while bf16 usually does not.
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell (4 used), PyTorch 2.9.1, NCCL 2.27.5. Reproduce: `torchrun --standalone --nproc_per_node=4 bench_gpipe.py`. Plotting and schematic code accompanies the series, and the 1F1B slots are derived from dependency constraints, so verify them.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/07-pipeline-parallel](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/07-pipeline-parallel).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/07-pipeline-parallel](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/07-pipeline-parallel).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_gpipe.py</code></summary>

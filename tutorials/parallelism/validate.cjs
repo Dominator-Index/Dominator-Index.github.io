@@ -54,9 +54,9 @@ for (const entry of fs.readdirSync(path.join(siteRoot, "_pages"))) {
   const route = page.match(/^permalink:\s*(\S+)/m);
   if (route) routes.add(route[1]);
 }
-for (const entry of fs.readdirSync(path.join(siteRoot, "_posts"), { recursive: true })) {
-  const match = path.basename(entry).match(/^(\d{4})-\d{2}-\d{2}-(.*)\.md$/);
-  if (match) routes.add(`/blog/${match[1]}/${match[2]}/`);
+for (const entry of fs.readdirSync(path.join(siteRoot, "_training"))) {
+  const page = fs.readFileSync(path.join(siteRoot, "_training", entry), "utf8");
+  routes.add(page.match(/^permalink: (.+)$/m)[1]);
 }
 for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   const url = match[1];

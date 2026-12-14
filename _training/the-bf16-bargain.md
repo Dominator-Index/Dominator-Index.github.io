@@ -1,25 +1,26 @@
 ---
-layout: post
+layout: training
+chapter: 8
+short_title: "BF16 and mixed precision"
+overview: precision
+permalink: /tutorials/distributed-training/the-bf16-bargain/
 title: "The bf16 Bargain: A Numerics Ledger For Mixed Precision"
 date: 2026-07-13 09:00:00
 description: "Why mixed-precision training uses bf16 for computation and fp32 for persistent state, why fp16 needs loss scaling, and how a small-learning-rate experiment exposes updates lost without an fp32 master copy."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/08/fig-1-float-formats.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > Mixed-precision training uses low precision for frequently processed tensors and high precision for persistent state. This explains why computation can use bf16, why optimizer states remain fp32, and why fp16 often needs loss scaling. In a small experiment, all-bf16 training appears to work and even obtains lower validation loss, but an update audit shows that 87% of late-training parameter updates would round to zero. At a smaller learning rate, training without an fp32 master copy stalls.
 
 ## 1. Precision choices left unexplained
 
-Earlier posts used mixed precision in several places without explaining the numerical reasons:
+Earlier chapters used mixed precision in several places without explaining the numerical reasons:
 
-- Post #0 counts 2 bytes per parameter but 12 bytes per parameter for master parameters and Adam states. **Why can computation use 2-byte values while optimizer state uses 4-byte values?**
-- Post #3 uses $K=12$ for fp32 master parameters and the fp32 Adam states $m$ and $v$. **Why is a second parameter copy necessary?**
-- Post #4's FSDP used `MixedPrecisionPolicy(param_dtype=bf16, reduce_dtype=fp32)`. **Why does the reduction get its own dtype?**
+- chapter #0 counts 2 bytes per parameter but 12 bytes per parameter for master parameters and Adam states. **Why can computation use 2-byte values while optimizer state uses 4-byte values?**
+- chapter #3 uses $K=12$ for fp32 master parameters and the fp32 Adam states $m$ and $v$. **Why is a second parameter copy necessary?**
+- chapter #4's FSDP used `MixedPrecisionPolicy(param_dtype=bf16, reduce_dtype=fp32)`. **Why does the reduction get its own dtype?**
 
 One principle connects these choices:
 
@@ -99,7 +100,7 @@ The left panel reports the 5× GEMM throughput difference discussed in Section 3
 
 **PyTorch autocast:** `torch/amp` uses operation-specific dtype rules. Matrix multiplication and convolution can run in bf16, while operations such as softmax, LayerNorm and losses may remain fp32. PyTorch inserts the required casts at operation boundaries.
 
-**FSDP2**: `MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)`, used in post #4. Sharded params (state) stay in fp32, all-gathered compute copies (flow) run in bf16, and the reduce-scatter happens in fp32.
+**FSDP2**: `MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)`, used in chapter #4. Sharded params (state) stay in fp32, all-gathered compute copies (flow) run in bf16, and the reduce-scatter happens in fp32.
 
 **nanotron**: `FP32GradientAccumulator` in `src/nanotron/optim/gradient_accumulator.py` is the textbook implementation of defense line 2.
 
@@ -107,26 +108,26 @@ The left panel reports the 5× GEMM throughput difference discussed in Section 3
 
 **DeepSpeed ZeRO:** the optimizer state sharded by stage 1 includes fp32 master parameters. ZeRO-1 therefore shards $(4+4+4)\Psi$ bytes of master parameters and Adam moments across $N$ ranks, while the 2Ψ bf16 compute copy remains replicated.
 
-## 6. Summary, and closing the series
+## 6. Summary
 
 1. Precision and range are separate properties. fp16 provides more mantissa bits but a narrower exponent range, so small gradients may require loss scaling. bf16 uses fp32's exponent width and usually avoids loss scaling, but retains only about 2.4 decimal digits of precision.
 2. **Flow tensors use bf16, while persistent state uses fp32.** Activations and temporary gradients account for most per-token volume. Master parameters, optimizer moments and accumulation buffers need fp32 for repeated small additions. Hardware fp32 accumulation, exact bf16-to-fp32 casts and per-step projection connect the two.
 3. Updates below the stated $|w|/512$ threshold can round to no parameter change in bf16. The audit reaches 87% after learning-rate decay. The small default run hides this effect because rounding noise also reduces overfitting, but the constant-small-LR run separates the mechanisms: the no-master model stalls at 2.41 while mixed precision reaches 1.50.
-4. The 16Ψ and 18Ψ ledgers from post #0 consist of 2Ψ bf16 parameters, 4Ψ fp32 master parameters, 4Ψ each for Adam's $m$ and $v$, and either 2Ψ or 4Ψ for gradients depending on accumulation precision.
+4. The 16Ψ and 18Ψ ledgers from chapter #0 consist of 2Ψ bf16 parameters, 4Ψ fp32 master parameters, 4Ψ each for Adam's $m$ and $v$, and either 2Ψ or 4Ψ for gradients depending on accumulation precision.
 
-**This closes the series.** The nine posts use four recurring tools: communication volume from post #1, the $\Psi$ memory ledger, schedule geometry and numerical precision. Together they provide a way to evaluate a new parallel training method by identifying what it stores, what it communicates, when it waits and where it loses numerical information.
+The first nine chapters introduce four tools for evaluating a training system: communication volume from chapter #1, the $\Psi$ memory ledger, schedule geometry and numerical precision. Together they provide a way to evaluate a new parallel training method by identifying what it stores, what it communicates, when it waits and where it loses numerical information.
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell (1 used), PyTorch 2.9.1, CUDA 12.8. Reproduce: `python train_precision.py` (main comparison + swallow audit + gradient histogram), `python train_precision.py --steps 3000 --warmup 0 --lr 3e-5 --min-lr 3e-5 --tag _lowlr` (small-LR mechanism isolation), and `python bench_gemm.py` (GEMM throughput). Plotting and schematic code accompanies the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/08-mixed-precision](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/08-mixed-precision).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/08-mixed-precision](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/08-mixed-precision).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>train_precision.py</code></summary>

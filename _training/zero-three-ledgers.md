@@ -1,29 +1,30 @@
 ---
-layout: post
+layout: training
+chapter: 3
+short_title: "ZeRO memory accounting"
+overview: zero
+permalink: /tutorials/distributed-training/zero-three-ledgers/
 title: "ZeRO: Three Ledgers, Zero Redundancy"
 date: 2026-07-08 10:00:00
 description: "How ZeRO places local updates between reduce-scatter and all-gather, divides optimizer-state memory by N without extra communication, and differs from the theoretical ledger in real DeepSpeed measurements."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/03/fig-1-split-allreduce.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > ZeRO separates all-reduce into reduce-scatter and all-gather, then uses the intermediate sharded state to remove replication from the 16Ψ memory ledger. We measure per-GPU memory for GPT-2 Large (770M) across DeepSpeed stages 0, 1, 2 and 3 on 8 GPUs. Two results differ from the theoretical ledger and reveal how the implementation actually manages memory.
 
 ## 1. The problem: DP replicates what it shouldn't
 
-[Post #2](/blog/2026/from-dp-to-ddp/) showed that every DDP rank stores the full ledger from [post #0](/blog/2026/why-a-single-gpu-is-never-enough/): 2Ψ bytes of bf16 parameters, 2Ψ bytes of bf16 gradients, and 12Ψ bytes of fp32 master parameters and Adam moments. The total is 16Ψ bytes per GPU. With eight GPUs, the same fp32 optimizer state is stored eight times.
+[chapter #2](/tutorials/distributed-training/from-dp-to-ddp/) showed that every DDP rank stores the full ledger from [chapter #0](/tutorials/distributed-training/why-a-single-gpu-is-never-enough/): 2Ψ bytes of bf16 parameters, 2Ψ bytes of bf16 gradients, and 12Ψ bytes of fp32 master parameters and Adam moments. The total is 16Ψ bytes per GPU. With eight GPUs, the same fp32 optimizer state is stored eight times.
 
 The largest replicated component is the 12Ψ optimizer state, which is used only during `optimizer.step()`. Adam updates each parameter independently: the update for parameter $i$ depends only on its gradient and its own $m$ and $v$ states. The work can therefore be partitioned by parameter. If rank $k$ updates parameter shard $k$, it needs only the corresponding optimizer-state shard.
 
-The remaining question is how rank $k$ obtains the **fully reduced gradient for shard $k$**. The reduce-scatter operation from post #1 provides exactly this output.
+The remaining question is how rank $k$ obtains the **fully reduced gradient for shard $k$**. The reduce-scatter operation from chapter #1 provides exactly this output.
 
 ## 2. ZeRO's key move: split the all-reduce, work in the middle
 
-Post #1 showed that **all-reduce = reduce-scatter + all-gather**. After reduce-scatter, rank $k$ holds the complete reduced gradient for shard $k$. ZeRO-1 uses that intermediate result to update the matching parameter and optimizer-state shard locally before the all-gather.
+Chapter #1 showed that **all-reduce = reduce-scatter + all-gather**. After reduce-scatter, rank $k$ holds the complete reduced gradient for shard $k$. ZeRO-1 uses that intermediate result to update the matching parameter and optimizer-state shard locally before the all-gather.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/03/fig-1-split-allreduce.svg" class="img-fluid rounded" zoomable=true %}
 
@@ -47,7 +48,7 @@ The three ZeRO stages apply sharding cumulatively to optimizer states, gradients
 | 2 | + gradients (2Ψ) | $$2+\frac{2}{N}+\frac{12}{N}$$ | 0 (grads wanted a reduce-scatter anyway) |
 | 3 | + parameters (2Ψ) | $$\frac{16}{N}$$ | params all-gathered per layer in fwd & bwd: ≈ $$+\frac{N-1}{N}\cdot 2\Psi$$ per step |
 
-Stage 3 changes the execution model because no rank stores complete parameters between operations. When the forward or backward pass reaches a layer, its parameter shards are all-gathered, used, and then released. Model-state memory is divided by $N$, while communication increases by roughly 50%. In the units from post #1, the cost is $2\frac{N-1}{N}S_g + 2\frac{N-1}{N}S_\theta \approx 3\frac{N-1}{N}S$.
+Stage 3 changes the execution model because no rank stores complete parameters between operations. When the forward or backward pass reaches a layer, its parameter shards are all-gathered, used, and then released. Model-state memory is divided by $N$, while communication increases by roughly 50%. In the units from chapter #1, the cost is $2\frac{N-1}{N}S_g + 2\frac{N-1}{N}S_\theta \approx 3\frac{N-1}{N}S$.
 
 ## 3. Reading along in real source
 
@@ -55,7 +56,7 @@ Stage 3 changes the execution model because no rank stores complete parameters b
 
 **nanotron** offers a minimal ZeRO-1 reference: `ZeroDistributedOptimizer` in `src/nanotron/optim/zero.py`, with param groups split by dp rank.
 
-**PyTorch provides native counterparts.** `torch.distributed.optim.ZeroRedundancyOptimizer` is similar to ZeRO-1, while FSDP implements ZeRO-3-style parameter sharding and is the subject of the next post.
+**PyTorch provides native counterparts.** `torch.distributed.optim.ZeroRedundancyOptimizer` is similar to ZeRO-1, while FSDP implements ZeRO-3-style parameter sharding and is the subject of the next chapter.
 
 **Our benchmark** keeps the model and workload fixed while changing only `zero_optimization.stage`. It records resident and peak memory separately. The full script is included with the post.
 
@@ -74,7 +75,7 @@ Stage 3 changes the execution model because no rank stores complete parameters b
 
 3. **Stages 1 and 2 have identical measurements:** 2.68 GiB resident and 15.01 GiB peak. The theoretical table predicts that stage 2 should save another $2\Psi\times\frac{7}{8}\approx 1.3$ GiB by sharding gradients. In this implementation, however, DeepSpeed already streams gradients through bucketed reduce-scatter and frees each bucket after use. Full gradients are therefore transient rather than resident, so stage 1 already obtains most of the memory reduction attributed to stage 2.
 4. **Stage 3 uses 2.53 GiB of resident memory, while the basic ledger predicts $1.75\Psi \approx 1.35$ GiB.** The additional ~1.2 GiB comes from all-gather workspaces and parameter-shard bookkeeping. Setting `stage3_param_persistence_threshold` to 0 does not change the measurement. For this 770M model, framework overhead nearly removes stage 3's memory advantage over stage 2. Sharding the 2Ψ parameter term becomes more valuable as model size grows, which motivates the common practice of using ZeRO-2 until parameter replication no longer fits.
-5. Peak memory remains between 15 and 22 GiB because **ZeRO does not shard activations**, which use about 12 GiB here without checkpointing. Activation memory can instead be reduced with gradient checkpointing or sequence sharding (post #6).
+5. Peak memory remains between 15 and 22 GiB because **ZeRO does not shard activations**, which use about 12 GiB here without checkpointing. Activation memory can instead be reduced with gradient checkpointing or sequence sharding (chapter #6).
 
 ### Step time
 
@@ -90,19 +91,19 @@ Stage 3 is the fastest configuration in this experiment, at 276 ms per step comp
 4. Activations are a separate ledger, untouched by ZeRO.
 5. Per-layer prefetch makes stage 3 faster in this experiment. PyTorch provides a native implementation of the same execution model through FSDP.
 
-**Next comes FSDP, PyTorch's native implementation of ZeRO-3-style sharding.** The next post compares FlatParameter in FSDP1 with per-parameter DTensor sharding along dim-0 in FSDP2. It also explains the prefetch and reshard timeline and why row-aligned sharding matters for the final post in this series.
+**Next comes FSDP, PyTorch's native implementation of ZeRO-3-style sharding.** The next chapter compares FlatParameter in FSDP1 with per-parameter DTensor sharding along dim-0 in FSDP2. It also explains the prefetch and reshard timeline and why row-aligned sharding matters for the chapter on sharded optimizers.
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell, PyTorch 2.9.1, DeepSpeed 0.19.2, NCCL 2.27.5. Reproduce: `deepspeed --num_gpus=8 bench_zero.py --stage {0,1,2,3}`. The single-GPU baseline and plotting code accompany the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/03-zero](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/03-zero).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/03-zero](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/03-zero).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_zero.py</code></summary>

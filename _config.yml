@@ -121,6 +121,9 @@ newsletter:
 # -----------------------------------------------------------------------------
 
 collections:
+  training:
+    output: true
+    permalink: /tutorials/distributed-training/:name/
   news:
     defaults:
       layout: post

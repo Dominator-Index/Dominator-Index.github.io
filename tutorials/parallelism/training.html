@@ -28,7 +28,7 @@
           </svg>
           <span>English</span>
         </button>
-        <a href="../../blog/">博客系列</a><button id="theme-button" class="text-button">深色模式</button
+        <a href="../#training">教程目录</a><button id="theme-button" class="text-button">深色模式</button
         ><button id="print-button" class="text-button">打印 / PDF</button>
       </div>
     </header>
@@ -100,7 +100,7 @@
             70B × 16 字节 = 1120 GB。八张卡合计只有 640 GB。即使把全部状态均分，每卡也要 140 GB。要在这台机器上全量训练，可以把部分状态卸载到
             CPU，代价是额外传输。试着把模型换成 32B，看看还剩多少空间给激活。
           </p>
-          <a href="../../blog/2026/why-a-single-gpu-is-never-enough/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/why-a-single-gpu-is-never-enough/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="ring">
           <div class="chapter-heading">
@@ -116,7 +116,7 @@
           </p>
           <div class="callout"><p>2 × (N − 1) × S / N = 2 × 7 × 10 MB = 140 MB</p></div>
           <p>这是每卡发送量，接收量相同。时间还取决于链路带宽、每轮启动延迟，以及通信能否藏在计算里。</p>
-          <a href="../../blog/2026/the-price-of-all-reduce/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/the-price-of-all-reduce/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="ddp">
           <div class="chapter-heading">
@@ -134,7 +134,7 @@
             DDP
             把梯度装进桶。最后几层的梯度先就绪，可以边做归约边算前面的层。桶太小会频繁启动通信，太大又要等更多层。看时间线时，先量反向结束后还剩多长的通信尾巴，再调桶大小。
           </p>
-          <a href="../../blog/2026/from-dp-to-ddp/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/from-dp-to-ddp/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="zero">
           <div class="chapter-heading">
@@ -152,7 +152,7 @@
             以 ZeRO-2 为例，Reduce-Scatter 把求和后的梯度送到负责该分片的卡。各卡独立更新，再用 All-Gather
             交换新权重。这样每张卡只维护自己负责的动量。
           </p>
-          <a href="../../blog/2026/zero-three-ledgers/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/zero-three-ledgers/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="fsdp">
           <div class="chapter-heading">
@@ -170,7 +170,7 @@
             如果 32B 模型均分到八张卡，持久状态每卡 64 GB。剩下 16 GB
             要容纳激活、临时参数和工作区。先定位峰值出现在参数收集还是反向，再决定缩小分片单元还是重算激活。
           </p>
-          <a href="../../blog/2026/fsdp-under-the-hood/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/fsdp-under-the-hood/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="tp">
           <div class="chapter-heading">
@@ -188,7 +188,7 @@
             <p>GPU 0 → GeLU(XA₀) B₀ = Y₀<br />GPU 1 → GeLU(XA₁) B₁ = Y₁<br />All-Reduce → Y₀ + Y₁</p>
           </div>
           <p>这样前向无需收集膨胀后的隐藏层。反向计算输入梯度时还要合并各卡贡献，因此 TP 对组内带宽很敏感。</p>
-          <a href="../../blog/2026/one-matrix-two-cuts/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/one-matrix-two-cuts/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="context">
           <div class="chapter-heading">
@@ -206,7 +206,7 @@
             如果注意力本身装不下，可以用上下文并行。每张卡保留本地查询，轮流接收其他卡的 K、V 块。合并局部注意力时要用共同的 softmax
             归一化因子，直接平均各块输出会改变结果。
           </p>
-          <a href="../../blog/2026/splitting-the-sequence/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/splitting-the-sequence/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="pipe">
           <div class="chapter-heading">
@@ -219,7 +219,7 @@
           <p>Stage 是模型中连续的一段。前向时，各段把激活传给下一段。反向时，最后一段从损失开始求导，各段累积本地参数梯度，把输入梯度传回上一段。</p>
           <a href="./#pipeline">逐步播放 12 层模型的前向与反向 →</a>
           <p>
-            下面复现原博客的四卡 GPipe 实验。总批量固定为 8192 行，每个阶段有六层宽度为 4096 的 Linear + GeLU。拖动滑块，比较理想调度和实测耗时。
+            下面复现完整章节中的四卡 GPipe 实验。总批量固定为 8192 行，每个阶段有六层宽度为 4096 的 Linear + GeLU。拖动滑块，比较理想调度和实测耗时。
           </p>
           <div class="bench">
             <label>微批次数<input id="micro" type="range" min="0" max="5" value="3" /><output id="count"></output></label>
@@ -236,7 +236,7 @@
             从 8 切到 32，单个微批次从 1024 行缩到 256 行。更小的矩阵乘法和更多次通信启动抵消了收益。这组测量中 8
             最快，换模型或机器后需要重新测量。
           </p>
-          <a href="../../blog/2026/the-geometry-of-pipeline-bubbles/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/the-geometry-of-pipeline-bubbles/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="precision">
           <div class="chapter-heading">
@@ -248,7 +248,7 @@
           </div>
           <p>BF16 在 1 上方的下一个数是 1.0078125。把 0.001 加到 1 上再舍入到最近的 BF16，结果仍是 1。每次都这样写回，小更新就会反复丢失。</p>
           <p>用 FP32 主权重累积四次，得到约 1.004，再转成 BF16 就变成 1.0078125。这解释了开头每个参数多留 4 字节的用途。</p>
-          <a href="../../blog/2026/the-bf16-bargain/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/the-bf16-bargain/">完整章节（英文） →</a>
         </section>
         <section class="chapter" id="mesh">
           <div class="chapter-heading">
@@ -267,7 +267,7 @@
             试着把 TP 翻倍，保持卡数和 PP 不变。此时只剩一个副本，需要把微批次数翻倍才能保持全局批量。回到流水线图，想想这会怎样改变每步时间。
           </p>
           <p><a href="./#mesh">在 Distributed Systems 中验证分组 →</a></p>
-          <a href="../../blog/2026/putting-dp-tp-pp-and-ep-together/">原文与实验 →</a>
+          <a href="../../tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/">完整章节（英文） →</a>
         </section>
       </main>
     </div>

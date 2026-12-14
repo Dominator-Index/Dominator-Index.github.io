@@ -1,28 +1,29 @@
 ---
-layout: post
+layout: training
+chapter: 5
+short_title: "Tensor parallelism"
+overview: tp
+permalink: /tutorials/distributed-training/one-matrix-two-cuts/
 title: "One Matrix, Two Cuts: Tensor Parallelism From Scratch"
 date: 2026-07-10 10:00:00
 description: "Why tensor parallelism uses a column cut followed by a row cut, why weight gradients remain local, how its communication compares with data parallelism, and what an 8-GPU implementation measures."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/05/fig-1-golden-pair.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > Tensor parallelism divides the computation of a single layer. The nonlinearity requires a column-parallel layer to come before a row-parallel layer. A full backward derivation shows that **all weight-gradient computations remain local** and only activation boundaries communicate. We verify a hand-written column-plus-row MLP against a single-GPU implementation, then measure TP sizes 2, 4 and 8 on PCIe.
 
 ## 1. From sharded storage to sharded computation
 
-The preceding posts covered replication and **storage sharding**. ZeRO-1/2 retain replicated parameters while sharding optimizer states and, for stage 2, gradients. ZeRO-3 / fully sharded FSDP also shard parameters and gather the current computation unit's weights before use. Without TP, each rank still performs the full matrix multiplication on its own data. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
+The preceding chapters covered replication and **storage sharding**. ZeRO-1/2 retain replicated parameters while sharding optimizer states and, for stage 2, gradients. ZeRO-3 / fully sharded FSDP also shard parameters and gather the current computation unit's weights before use. Without TP, each rank still performs the full matrix multiplication on its own data. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
 
 A matrix can be divided along either dimension. We use the PyTorch layout $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ and activations $X \in \mathbb{R}^{bs \times d_{\text{in}}}$, with $Y = XW^\top$:
 
 - **Column cut** (`ColumnParallelLinear` in Megatron): split along $d_{\text{out}}$. Rank $k$ stores $W_k = W[k\frac{d_{\text{out}}}{N}:(k{+}1)\frac{d_{\text{out}}}{N},\,:]$, which contains complete rows. $X$ is replicated, so each rank computes its output block $Y_k = XW_k^\top$ without communication. Each rank holds only $1/N$ of the output features.
 - **Row cut** (`RowParallelLinear`): split along $d_{\text{in}}$. Each rank must receive the corresponding input block $X_k$. It computes one partial output, and an all-reduce forms the complete result $Y = \sum_k X_k W_k^\top$.
 
-> **Naming convention.** Megatron names the cuts using $Y=XW$ with $W\in\mathbb{R}^{d_{\text{in}}\times d_{\text{out}}}$, so its column cut divides the output dimension. PyTorch stores linear weights as `[out, in]`, making the same partition a dim-0 row cut in memory. A reliable question is whether each fan-in row remains complete: it does under `ColumnParallelLinear` and does not under `RowParallelLinear`. This distinction matters again in post #9.
+> **Naming convention.** Megatron names the cuts using $Y=XW$ with $W\in\mathbb{R}^{d_{\text{in}}\times d_{\text{out}}}$, so its column cut divides the output dimension. PyTorch stores linear weights as `[out, in]`, making the same partition a dim-0 row cut in memory. A reliable question is whether each fan-in row remains complete: it does under `ColumnParallelLinear` and does not under `RowParallelLinear`. This distinction matters again in chapter #9.
 
 ## 2. Why the column cut comes before the row cut
 
@@ -98,13 +99,13 @@ $$
 \frac{\text{TP comm per step}}{\text{DP comm per step}} = \frac{L \cdot 4 \cdot bsh}{\Psi} = \frac{4L \cdot bsh}{12Lh^2} = \frac{bs}{3h}
 $$
 
-The common $2\frac{N-1}{N}$ factor cancels when both use the same dtype. TP moves more data than DP once each rank processes more than $3h$ tokens, or 3840 tokens for GPT-2 Large, which is common during training. TP also communicates between layer computations through smaller, latency-sensitive collectives that are difficult to overlap. DP instead communicates large gradient buckets that can overlap with backward computation (post #2). This is why TP is usually kept within a node on the fastest available interconnect.
+The common $2\frac{N-1}{N}$ factor cancels when both use the same dtype. TP moves more data than DP once each rank processes more than $3h$ tokens, or 3840 tokens for GPT-2 Large, which is common during training. TP also communicates between layer computations through smaller, latency-sensitive collectives that are difficult to overlap. DP instead communicates large gradient buckets that can overlap with backward computation (chapter #2). This is why TP is usually kept within a node on the fastest available interconnect.
 
 **Combining TP with PP and EP.** TP partitions a layer's matrix computation. PP places layer groups on different stages. EP places distinct MoE experts on different devices, and ETP can further partition an expert's matrices. [Explore the group layouts and expert routes](/tutorials/parallelism/#experts).
 
 ## 5. Experiment: numerical equivalence and PCIe scaling
 
-A hand-written Column+Row MLP (~40 lines of core, ships with the post), GPT-2 Large geometry (h=1280, ff=5120, 4096 tokens), checked against a single GPU:
+A hand-written Column+Row MLP (~40 lines of core, ships with the chapter), GPT-2 Large geometry (h=1280, ff=5120, 4096 tokens), checked against a single GPU:
 
 | TP | max forward error | max $$\bar{X}$$ error |
 |----|----|----|
@@ -119,7 +120,7 @@ Speed (one MLP forward, compute/communication decomposed):
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/05/fig-3-tp-scaling.svg" class="img-fluid rounded" zoomable=true %}
 
 - **Compute time decreases nearly in proportion to $N$:** 1.32 → 0.64 → 0.34 ms.
-- **Communication time increases with $N$:** the all-reduce message remains 21 MB ($[4096\times1280]$ in fp32), but the ring uses more steps and crosses more NUMA boundaries. Time rises from 1.07 to 1.66 to 2.09 ms. At TP=8, 21 MB in 2.09 ms corresponds to about 10 GB/s algbw, matching post #1's all-reduce measurement.
+- **Communication time increases with $N$:** the all-reduce message remains 21 MB ($[4096\times1280]$ in fp32), but the ring uses more steps and crosses more NUMA boundaries. Time rises from 1.07 to 1.66 to 2.09 ms. At TP=8, 21 MB in 2.09 ms corresponds to about 10 GB/s algbw, matching chapter #1's all-reduce measurement.
 - **Total time remains almost unchanged:** 2.39 → 2.30 → 2.43 ms, while communication grows from 45% to 72% to **86%** of the total. On this machine without NVLink, the reduced compute time is offset by communication. With an interconnect about 25× faster, the communication estimate would fall by a similar factor and the TP=8 communication share would be about 20%.
 
 ## 6. Reading along in real source
@@ -143,13 +144,13 @@ Speed (one MLP forward, compute/communication decomposed):
 
 *Environment: 8× RTX PRO 6000 Blackwell, PyTorch 2.9.1, NCCL 2.27.5. Reproduce: `torchrun --standalone --nproc_per_node={2,4,8} bench_tp.py`. Plotting and schematic code accompanies the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/05-tensor-parallel](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/05-tensor-parallel).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/05-tensor-parallel](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/05-tensor-parallel).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_tp.py</code></summary>

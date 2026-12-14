@@ -1,27 +1,28 @@
 ---
-layout: post
+layout: training
+chapter: 6
+short_title: "Sequence and context parallelism"
+overview: context
+permalink: /tutorials/distributed-training/splitting-the-sequence/
 title: "Splitting The Sequence: Megatron-SP And Ring Attention"
 date: 2026-07-11 10:00:00
 description: "How sequence parallelism removes the activations replicated by tensor parallelism, how Ring Attention distributes long contexts, and why context parallelism scales on the same PCIe machine where TP does not."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/06/fig-2-ring-attention.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > Sequence parallelism (SP) and context parallelism (CP) both divide the sequence dimension, but they solve different problems. SP removes the LayerNorm and dropout activations left replicated by tensor parallelism. CP distributes the $O(s^2)$ work and memory of long-context attention. A hand-written Ring Attention implementation matches full softmax up to rounding and scales on the same PCIe machine where TP does not.
 
 ## 1. Activations that TP leaves replicated
 
-Post #5 showed how TP divides the weights and computation of attention and MLP layers. At TP-region boundaries, however, the forward operation of $f$ replicates $X$ and the forward operation of $g$ all-reduces a complete $Z$. Each rank therefore stores full $[b,s,h]$ activations at the entry and exit of every TP region. LayerNorm and dropout operate between these regions. Their compute cost is small, but their inputs and masks must be retained for backward, so TP does not reduce this activation memory.
+Chapter #5 showed how TP divides the weights and computation of attention and MLP layers. At TP-region boundaries, however, the forward operation of $f$ replicates $X$ and the forward operation of $g$ all-reduces a complete $Z$. Each rank therefore stores full $[b,s,h]$ activations at the entry and exit of every TP region. LayerNorm and dropout operate between these regions. Their compute cost is small, but their inputs and masks must be retained for backward, so TP does not reduce this activation memory.
 
 Sequence parallelism (SP, Megatron-LM 2022) uses the fact that **LayerNorm and dropout are independent across tokens**. LayerNorm normalizes each token's $h$-dimensional vector, and dropout is element-wise. The sequence can therefore be divided across ranks without changing either operation.
 
 ## 2. Megatron-SP: replacing all-reduce with all-gather and reduce-scatter
 
-TP regions use the full sequence, while SP regions store only $s/N$ tokens per rank. Converting between these layouts uses the identity from post #1: **all-reduce consists of reduce-scatter and all-gather**.
+TP regions use the full sequence, while SP regions store only $s/N$ tokens per rank. Converting between these layouts uses the identity from chapter #1: **all-reduce consists of reduce-scatter and all-gather**.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/06/fig-1-megatron-sp.svg" class="img-fluid rounded" zoomable=true %}
 
@@ -34,11 +35,11 @@ The same decomposition has appeared in three different settings:
 
 | | How the AR is split | What it buys |
 |---|---|---|
-| **ZeRO** (post #3) | in **time**: local optimizer update inserted between RS and AG | optimizer state /N |
-| **FSDP** (post #4) | in time, inverted: AG moved into forward, RS into backward | resident params /N |
-| **Megatron-SP** (this post) | in **space**: AG at the TP region's entry, RS at its exit | LN/dropout activations /N |
+| **ZeRO** (chapter #3) | in **time**: local optimizer update inserted between RS and AG | optimizer state /N |
+| **FSDP** (chapter #4) | in time, inverted: AG moved into forward, RS into backward | resident params /N |
+| **Megatron-SP** (this chapter) | in **space**: AG at the TP region's entry, RS at its exit | LN/dropout activations /N |
 
-> Recomputing LayerNorm during backward would also save its stored input, but that is activation checkpointing and trades additional compute for memory. SP instead keeps the main communication and compute volumes unchanged while dividing these activations by $N$. LayerNorm's $\gamma$ and $\beta$ gradients require an additional all-reduce of one $[h]$ vector. This message is small and therefore latency-bound, as described in post #1.
+> Recomputing LayerNorm during backward would also save its stored input, but that is activation checkpointing and trades additional compute for memory. SP instead keeps the main communication and compute volumes unchanged while dividing these activations by $N$. LayerNorm's $\gamma$ and $\beta$ gradients require an additional all-reduce of one $[h]$ vector. This message is small and therefore latency-bound, as described in chapter #1.
 
 ## 3. Context parallelism for long sequences
 
@@ -60,7 +61,7 @@ After every block is processed, $O/l$ equals full softmax attention up to floati
 
 ## 4. Experiment: numerical equivalence and CP scaling
 
-Hand-written ring attention (core = one `blockwise_update` + one `batch_isend_irecv` ring, ~30 lines, ships with the post), $$s = 8192$$, 8 heads, non-causal, against single-GPU full softmax:
+Hand-written ring attention (core = one `blockwise_update` + one `batch_isend_irecv` ring, ~30 lines, ships with the chapter), $$s = 8192$$, 8 heads, non-causal, against single-GPU full softmax:
 
 | CP | max error | compute (ms) | KV ring (ms) | total (ms) |
 |----|-----------|--------------|--------------|------------|
@@ -79,7 +80,7 @@ The measurements show two results:
 
 ## 5. Reading along in real source
 
-**Megatron-SP:** `megatron/core/tensor_parallel/mappings.py` implements the SP pair as `gather_from_sequence_parallel_region` and `reduce_scatter_to_sequence_parallel_region`. These functions are the sequence-sharded counterparts of the $f/g$ operators in post #5.
+**Megatron-SP:** `megatron/core/tensor_parallel/mappings.py` implements the SP pair as `gather_from_sequence_parallel_region` and `reduce_scatter_to_sequence_parallel_region`. These functions are the sequence-sharded counterparts of the $f/g$ operators in chapter #5.
 
 **nanotron:** `TensorParallelLinearMode.REDUCE_SCATTER` is defined in `src/nanotron/parallel/tensor_parallel/nn.py`. SP is implemented as a communication mode of the TP linear layer rather than as a separate module.
 
@@ -94,19 +95,19 @@ The measurements show two results:
 3. In Ring Attention, query blocks remain local while K/V blocks circulate. Online softmax produces the same result as full attention up to floating-point ordering. Other token-local layers need no communication.
 4. On the same PCIe machine, TP does not reduce total time, while CP achieves a 2.4× speedup. The difference follows from their compute-to-communication scaling: $O(s^2/N)$ compute versus $O(s/N)$ communication for CP.
 
-**Next comes pipeline parallelism and the geometry of pipeline bubbles.** DP, TP, SP and CP assign the same type of work to every GPU. Pipeline parallelism instead assigns different layers to different stages. The next post compares GPipe and 1F1B schedules and derives and measures their bubble fraction.
+**Next comes pipeline parallelism and the geometry of pipeline bubbles.** DP, TP, SP and CP assign the same type of work to every GPU. Pipeline parallelism instead assigns different layers to different stages. The next chapter compares GPipe and 1F1B schedules and derives and measures their bubble fraction.
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell, PyTorch 2.9.1, NCCL 2.27.5. Reproduce: `torchrun --standalone --nproc_per_node={2,4,8} bench_ring_attention.py`. Plotting and schematic code accompanies the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/06-sp-cp](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/06-sp-cp).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/06-sp-cp](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/06-sp-cp).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_ring_attention.py</code></summary>

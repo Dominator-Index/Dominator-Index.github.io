@@ -1,0 +1,23 @@
+---
+layout: default
+---
+{% assign lessons = site.training | sort: 'chapter' %}
+{% assign previous = page.chapter | minus: 1 %}
+{% assign following = page.chapter | plus: 1 %}
+<div class="post">
+  <header class="post-header">
+    <a href="{{ '/tutorials/' | relative_url }}#training">Distributed training</a> · Chapter {{ page.chapter }}
+    <h1 class="post-title mt-2">{{ page.title }}</h1>
+    <p><a href="{{ '/tutorials/parallelism/training.html' | relative_url }}#{{ page.overview }}">中文 / English · Interactive overview</a></p>
+  </header>
+  <article class="post-content" id="markdown-content">{{ content }}</article>
+  <nav class="d-flex justify-content-between flex-wrap border-top pt-3" aria-label="Chapter navigation">
+    {% if previous >= 0 %}
+      <a href="{{ lessons[previous].url | relative_url }}">← {{ lessons[previous].short_title }}</a>
+    {% endif %}
+    <a href="{{ '/tutorials/' | relative_url }}#training">All chapters</a>
+    {% if following < lessons.size %}
+      <a href="{{ lessons[following].url | relative_url }}">{{ lessons[following].short_title }} →</a>
+    {% endif %}
+  </nav>
+</div>

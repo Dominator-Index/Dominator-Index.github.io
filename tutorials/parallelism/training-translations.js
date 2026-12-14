@@ -2,13 +2,13 @@ window.KV_TRANSLATIONS = {
   "Stage 是模型中连续的一段。前向时，各段把激活传给下一段。反向时，最后一段从损失开始求导，各段累积本地参数梯度，把输入梯度传回上一段。": "A stage is a contiguous part of the model. Forward sends activations to the next stage. Backward starts at the loss. Each stage accumulates its own parameter gradients and sends input gradients to the previous stage.",
   "逐步播放 12 层模型的前向与反向 →": "Step through forward and backward in a 12-block model →",
   跳到正文: "Skip to content",
-  博客系列: "Blog",
+  教程目录: "Tutorials",
   深色模式: "Dark mode",
   "打印 / PDF": "Print / PDF",
   教程目录: "Contents",
   学习路线: "Chapters",
   阅读位置: "Progress",
-  "原文与实验 →": "Original post →",
+  "完整章节（英文） →": "Full chapter →",
   "参数量（十亿）": "Parameters (billions)",
   数据并行度: "Data parallel size",
   权重: "Weights",
@@ -69,7 +69,7 @@ window.KV_TRANSLATIONS = {
   "如果注意力本身装不下，可以用上下文并行。每张卡保留本地查询，轮流接收其他卡的 K、V 块。合并局部注意力时要用共同的 softmax 归一化因子，直接平均各块输出会改变结果。":
     "If attention itself is too large, context parallelism can keep queries local and circulate key and value blocks. Combine partial results with a shared softmax normalizer. Averaging block outputs directly changes the answer.",
   "气泡缩小，单步却变慢了": "Smaller bubbles can mean slower steps",
-  "下面复现原博客的四卡 GPipe 实验。总批量固定为 8192 行，每个阶段有六层宽度为 4096 的 Linear + GeLU。拖动滑块，比较理想调度和实测耗时。":
+  "下面复现完整章节中的四卡 GPipe 实验。总批量固定为 8192 行，每个阶段有六层宽度为 4096 的 Linear + GeLU。拖动滑块，比较理想调度和实测耗时。":
     "Explore the original four-GPU GPipe measurements. The batch stays at 8,192 rows, with six Linear + GeLU layers of width 4,096 per stage. Move the slider to compare the ideal schedule with measured time.",
   "每行代表一个阶段。假设时隙等长且传输免费，前向和反向各用 m + 3 个时隙，其中各有 3 个空闲。气泡占比为 3/(m + 3)。同步 1F1B 让反向更早开始，可以提前释放激活，在这个模型下气泡占比相同。":
     "Each row represents one stage. With equal slots and free transfers, forward and backward each take m + 3 slots, three idle per stage. The bubble fraction is 3/(m + 3). Synchronous 1F1B starts backward earlier to release activations sooner, with the same ideal bubble fraction.",

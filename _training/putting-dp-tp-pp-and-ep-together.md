@@ -1,13 +1,14 @@
 ---
-layout: post
+layout: training
+chapter: 10
+short_title: "Combining DP, TP, PP and EP"
+overview: mesh
+permalink: /tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/
 title: "Putting DP, TP, PP, and EP Together"
 date: 2026-12-08 00:00:00
 description: "How GPU groups fit together, when sharded DP is enough, how MoE expert routing works, and what technical reports disclose about pretraining and RL. Includes a bilingual interactive companion."
-tags: distributed-training deep-learning mixture-of-experts
-categories: distributed-training
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > Start with three questions: what does each GPU store, which GPUs jointly process one example, and which tensors cross devices? This companion to the distributed-training series connects the individual techniques to complete training systems. Its diagrams are teaching examples, while the model configurations below come from named technical reports.
@@ -31,7 +32,7 @@ FSDP and ZeRO-3 change that requirement by sharding model state. A rank gathers 
 | EP          | GPUs own different experts and receive routed tokens | Token dispatch and output combine                   |
 | CP          | GPUs jointly process a long sequence                 | Attention-related exchanges, such as K/V            |
 
-For TP, see [the matrix derivation]({% post_url distributed-training/2026-07-10-one-matrix-two-cuts %}). For PP, see [the schedule derivation and measurements]({% post_url distributed-training/2026-07-12-the-geometry-of-pipeline-bubbles %}). Megatron-style SP complements TP by sharding some otherwise replicated activations, as explained in [the sequence-parallelism post]({% post_url distributed-training/2026-07-11-splitting-the-sequence %}).
+For TP, see [the matrix derivation](/tutorials/distributed-training/one-matrix-two-cuts/). For PP, see [the schedule derivation and measurements](/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/). Megatron-style SP complements TP by sharding some otherwise replicated activations, as explained in [the sequence-parallelism chapter](/tutorials/distributed-training/splitting-the-sequence/).
 
 ## 2. Count model replicas before counting examples
 

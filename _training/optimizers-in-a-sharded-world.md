@@ -1,23 +1,24 @@
 ---
-layout: post
+layout: training
+chapter: 9
+short_title: "Sharded optimizers · Muon and RMNP"
+overview: fsdp
+permalink: /tutorials/distributed-training/optimizers-in-a-sharded-world/
 title: "Optimizers In A Sharded World: Muon's O(mn) Vs RMNP's Zero"
 date: 2026-07-13 10:00:00
 description: "How the data required by an optimizer interacts with parameter sharding: RMNP uses row-local normalization and needs no communication under row sharding, while Muon gathers full matrices, producing a measured 67× preconditioning-time gap on 8 GPUs."
-tags: distributed-training optimization deep-learning
-categories: optimizers
 thumbnail: assets/img/blog/distributed/rmnp-vs-muon/fig-1-locality-geometry.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > An optimizer needs communication only when its preconditioner requires data outside the local parameter shard. Muon's Newton–Schulz orthogonalization depends on the full matrix, so sharded training must gather O(mn) values per matrix and schedule expensive matrix multiplications. RMNP normalizes each row independently. Its computation aligns with the sharding used by FSDP2 and row-block tensor parallelism, so it requires no optimizer-specific communication. Across all GPT-2 Large matrices on 8 GPUs, the measured preconditioning times are **5.3 ms for RMNP and 359.5 ms for Muon, a 67× difference**. Sharded and unsharded RMNP also produce identical updates (maximum difference 0).
 
 ## 1. Why row-aligned sharding matters
 
-Post #4 showed that FSDP2 shards each parameter along **dim-0**, so every GPU stores complete rows of each weight matrix. This layout is especially useful for an optimizer whose preconditioner also acts independently on rows: each rank can update its local rows without first reconstructing the full matrix.
+Chapter #4 showed that FSDP2 shards each parameter along **dim-0**, so every GPU stores complete rows of each weight matrix. This layout is especially useful for an optimizer whose preconditioner also acts independently on rows: each rank can update its local rows without first reconstructing the full matrix.
 
-Muon and RMNP are both matrix-aware optimizers. Following the theoretical convention in the RMNP paper, let the momentum matrix be $V_t\in\mathbb{R}^{m\times n}$ with $m<n$, and let $V_t=\mu V_{t-1}+G_t$. The communication arguments later in this post depend only on which rows are stored locally, not on the inequality $m<n$. The optimizers differ in how they transform $V_t$ into an update direction:
+Muon and RMNP are both matrix-aware optimizers. Following the theoretical convention in the RMNP paper, let the momentum matrix be $V_t\in\mathbb{R}^{m\times n}$ with $m<n$, and let $V_t=\mu V_{t-1}+G_t$. The communication arguments later in this chapter depend only on which rows are stored locally, not on the inequality $m<n$. The optimizers differ in how they transform $V_t$ into an update direction:
 
 - **Muon**, introduced by Keller Jordan in 2024 and used in Moonlight/Kimi pretraining for models with at least 16B parameters, applies Newton–Schulz iterations to approximate the orthogonalized direction $D_t^{\mathrm{Muon}}=(V_tV_t^\top)^{-1/2}V_t$. A common implementation uses five iterations with three matrix multiplications per iteration.
 - **RMNP** (Deng, Ouyang et al., ICML 2026) replaces the full orthogonalization with row-wise L2 normalization: $D_{t,i:}^{\mathrm{RMNP}}=V_{t,i:}/\lVert V_{t,i:}\rVert_2$. This requires only row reductions and element-wise scaling.
@@ -109,7 +110,7 @@ One optimizer step then proceeds as follows:
 
 Phase ③ creates the optimizer-specific difference. Phase ⑤ needs no additional collective because FSDP2 keeps parameters sharded between operations. The next forward pass already all-gathers each layer's current parameters, so the optimizer does not need a separate post-step synchronization.
 
-The two factors of 2 have different sources. All-gather is one communication phase and sends $\tfrac{N-1}{N}S$ bytes per GPU. All-reduce contains reduce-scatter and all-gather and sends $2\tfrac{N-1}{N}S$ bytes per GPU, as derived in post #1. Separately, bf16 uses 2 bytes per element when converting element counts into $S$.
+The two factors of 2 have different sources. All-gather is one communication phase and sends $\tfrac{N-1}{N}S$ bytes per GPU. All-reduce contains reduce-scatter and all-gather and sends $2\tfrac{N-1}{N}S$ bytes per GPU, as derived in chapter #1. Separately, bf16 uses 2 bytes per element when converting element counts into $S$.
 
 Summing $\tfrac{7}{8}mn\cdot 2$ bytes across all 144 GPT-2 Large matrices gives 1181 MiB per GPU and optimizer step, matching the Muon benchmark below.
 
@@ -131,7 +132,7 @@ The benchmark includes all 144 two-dimensional matrices from GPT-2 Large, coveri
 The measurements show five results:
 
 1. **Row-sharded RMNP is 67× faster than gather-and-recompute Muon:** 5.3 versus 359.5 ms. Column-cut RMNP also takes 5.3 ms, showing that its 2.8 MiB vector all-reduce is negligible in this experiment.
-2. **Muon's 359.5 ms consists of about 302.9 ms of Newton–Schulz compute and 57 ms of communication.** Moving 1181 MiB in 57 ms gives about 20.4 GiB/s, consistent with the all-gather bandwidth measured for similar message sizes in post #1. Faster matrix multiplication alone cannot remove this communication time.
+2. **Muon's 359.5 ms consists of about 302.9 ms of Newton–Schulz compute and 57 ms of communication.** Moving 1181 MiB in 57 ms gives about 20.4 GiB/s, consistent with the all-gather bandwidth measured for similar message sizes in chapter #1. Faster matrix multiplication alone cannot remove this communication time.
 3. **Assigning each matrix to one owner is slower, at 457.4 ms.** The round-robin design serializes 144 dependencies in which an owner completes Newton–Schulz and then broadcasts the result. It also increases communication to 2531 MiB per GPU. Canzona (arXiv 2602.06079) addresses this scheduling problem with balanced static assignment and an asynchronous pipeline, reporting 1.57× end-to-end speedup and 5.8× lower optimizer latency for Qwen3-32B on 256 GPUs. These mechanisms are needed because Muon requires complete matrices that are not locally available under sharding.
 4. **Row-sharded RMNP needs only local operations.** It does not add a communication pattern or modify ZeRO's bucket layout:
 
@@ -151,8 +152,8 @@ In the single-matrix size sweep in panel (b), the time ratio grows from 20× at 
 ## 6. Why the gap grows with scale
 
 1. **Communication volume.** Muon's optimizer communication scales with total parameter count Ψ. A 7B model would gather roughly 14 GB of bf16 momentum per GPU and step. Column-sharded RMNP communicates only $\Sigma m \approx \Psi/n$ scalars, and row-sharded RMNP communicates none.
-2. **Critical-path position.** The optimizer step runs after backward and before the next forward, leaving little model computation with which to overlap communication. Gradient all-reduce can overlap with backward, as post #2 showed. Distributed Muon therefore needs additional scheduling to create overlap, while row-sharded RMNP adds no optimizer communication.
-3. **Group size.** Post #1 measured the collective latency floor increasing from 11 to 65 µs between 2 and 8 ranks. Larger groups make Muon's gathers harder to schedule, while row-sharded RMNP remains local.
+2. **Critical-path position.** The optimizer step runs after backward and before the next forward, leaving little model computation with which to overlap communication. Gradient all-reduce can overlap with backward, as chapter #2 showed. Distributed Muon therefore needs additional scheduling to create overlap, while row-sharded RMNP adds no optimizer communication.
+3. **Group size.** chapter #1 measured the collective latency floor increasing from 11 to 65 µs between 2 and 8 ranks. Larger groups make Muon's gathers harder to schedule, while row-sharded RMNP remains local.
 
 ## 7. Why the row-wise approximation can preserve optimization quality
 
@@ -165,19 +166,19 @@ The systems advantage matters only if the row-wise approximation remains effecti
 3. Across all GPT-2 Large matrices on 8 GPUs, RMNP takes 5.3 ms and Muon takes 359.5 ms, a **67× difference**. Muon's time consists of about 303 ms of compute and 57 ms of communication. The owner-based variant is slower because it serializes matrix assignments and broadcasts.
 4. Row-sharded RMNP produces the same update as unsharded RMNP. Its advantage grows with model size because Muon's communication scales with Ψ and lies on the optimizer critical path, while RMNP remains local under row-aligned sharding.
 
-*(Series background: the memory/Ψ ledger in post #0, the collective-bandwidth table in post #1, FSDP2's dim-0 sharding in post #4, TP's row/column cuts in post #5, the bf16/fp32 conventions in post #8.)*
+*(Series background: the memory/Ψ ledger in chapter #0, the collective-bandwidth table in chapter #1, FSDP2's dim-0 sharding in chapter #4, TP's row/column cuts in chapter #5, the bf16/fp32 conventions in chapter #8.)*
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell (96 GB), PCIe without NVLink, PyTorch 2.9.1 and NCCL 2.27.5. Reproduce with `torchrun --standalone --nproc_per_node=8 bench_dist_opt.py` for the four schemes, size sweep and exactness check. Schematic and plotting code accompany the post.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/rmnp-vs-muon](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/rmnp-vs-muon).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/rmnp-vs-muon](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/rmnp-vs-muon).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_dist_opt.py</code></summary>

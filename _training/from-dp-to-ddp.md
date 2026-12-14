@@ -1,17 +1,18 @@
 ---
-layout: post
+layout: training
+chapter: 2
+short_title: "DDP buckets and overlap"
+overview: ddp
+permalink: /tutorials/distributed-training/from-dp-to-ddp/
 title: "From DP To DDP: Buckets, Overlap, And A 25 MB Sweet Spot"
 date: 2026-07-07 10:00:00
 description: "Why data parallelism is mathematically equivalent to large-batch training, and how DDP reduces communication overhead through gradient bucketing and overlap, measured with a full bucket_cap_mb sweep on 8 GPUs."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/02/fig-2-bucket-overlap.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
-> Data parallelism computes the same averaged gradient as large-batch training. Its main cost is gradient synchronization. [Post #1](/blog/2026/the-price-of-all-reduce/) derived the cost of one all-reduce. This post shows how PyTorch DDP reduces its visible overhead through bucketing and overlap. We measure nanoGPT-124M on 8 GPUs across a full `bucket_cap_mb` sweep.
+> Data parallelism computes the same averaged gradient as large-batch training. Its main cost is gradient synchronization. [chapter #1](/tutorials/distributed-training/the-price-of-all-reduce/) derived the cost of one all-reduce. This post shows how PyTorch DDP reduces its visible overhead through bucketing and overlap. We measure nanoGPT-124M on 8 GPUs across a full `bucket_cap_mb` sweep.
 
 ## 1. The invariant: equal-sized local batches reproduce the full-batch gradient
 
@@ -28,7 +29,7 @@ $$
 
 **With equal-sized local batches and matching per-example computation, the all-reduced average equals the full-batch gradient in exact arithmetic.** Unequal local counts require count-weighted normalization. Token-averaged objectives likewise need consistent valid-token normalization across ranks. All replicas start from the same $\theta_0$, receive the same averaged gradient, and apply the same update at every step. They therefore remain synchronized. DP does not change the optimization problem. It distributes a large-batch computation. The engineering challenge is to schedule the all-reduce without making the rest of the step wait.
 
-We can estimate this cost using the formula from post #1. If the gradients occupy $S$ bytes, each GPU sends $2\frac{N-1}{N}S$ bytes per step. nanoGPT-124M uses fp32 gradients, so $S = 4\Psi \approx 498$ MB. At the all-reduce algorithm bandwidth measured on 8 GPUs, about 10.1 GB/s, an all-reduce with no overlap should take approximately **49 ms**. Section 4 compares this estimate with the measured overhead.
+We can estimate this cost using the formula from chapter #1. If the gradients occupy $S$ bytes, each GPU sends $2\frac{N-1}{N}S$ bytes per step. nanoGPT-124M uses fp32 gradients, so $S = 4\Psi \approx 498$ MB. At the all-reduce algorithm bandwidth measured on 8 GPUs, about 10.1 GB/s, an all-reduce with no overlap should take approximately **49 ms**. Section 4 compares this estimate with the measured overhead.
 
 ## 2. Why naive DP is slow, and how DDP fixes it
 
@@ -56,7 +57,7 @@ Bucket size controls a trade-off. **Small buckets launch early but pay more coll
 
 **`no_sync()`** is implemented in `torch/nn/parallel/distributed.py`. During gradient accumulation, it disables communication for the first gas−1 microbatches (Section 5).
 
-Our benchmark is the standard usage, and the whole script ships with the post:
+Our benchmark is the standard usage, and the whole script ships with the chapter:
 
 ```python
 model = DDP(model, device_ids=[local_rank],
@@ -78,7 +79,7 @@ opt.step(); opt.zero_grad(set_to_none=True)
 The sweep shows three results:
 
 1. **Step time follows the U-shaped curve predicted in Section 2.** A 1 MB bucket takes 152.7 ms because it launches too many collectives. The **25 MB setting is best at 147.1 ms**, matching PyTorch's default. A 500 MB bucket delays communication until almost the entire model is ready and takes 172.0 ms.
-2. **The single-bucket result matches the cost estimate.** With almost no overlap, it adds 49.8 ms over the single-GPU baseline. Section 1 predicted approximately 49 ms from post #1's independent bandwidth measurements, a difference of 2%.
+2. **The single-bucket result matches the cost estimate.** With almost no overlap, it adds 49.8 ms over the single-GPU baseline. Section 1 predicted approximately 49 ms from chapter #1's independent bandwidth measurements, a difference of 2%.
 3. **Overlap saves 24.9 ms.** The best bucket takes 147.1 ms, compared with 172.0 ms for the single bucket, so DDP hides about half of the 49.8 ms communication cost. Communication is expensive on this PCIe machine, at about 41% of the 122.2 ms compute baseline. NVLink systems have a smaller communication cost and can usually hide a larger fraction of it.
 
 The resulting scaling efficiency is $\frac{668.2}{8 \times 100.6} = 83\%$. The remaining 17% gap corresponds to roughly 25 ms of exposed communication.
@@ -105,17 +106,17 @@ Because summation commutes with all-reduce, **accumulating locally and synchroni
 
 ## 6. Ordinary DDP retains a complete model-state replica
 
-DDP reduces the visible **time** spent on communication but does not reduce model-state **memory**. Every GPU still stores a complete replica of the chosen model-state layout. The illustrative 16Ψ ledger in [post #0](/blog/2026/why-a-single-gpu-is-never-enough/) assumes BF16 parameters and gradients, FP32 master parameters, and FP32 Adam states. This post's benchmark instead uses FP32 parameters and gradients with BF16 autocast, so its dtype accounting differs. With 8 GPUs, the same optimizer state is stored eight times.
+DDP reduces the visible **time** spent on communication but does not reduce model-state **memory**. Every GPU still stores a complete replica of the chosen model-state layout. The illustrative 16Ψ ledger in [chapter #0](/tutorials/distributed-training/why-a-single-gpu-is-never-enough/) assumes BF16 parameters and gradients, FP32 master parameters, and FP32 Adam states. This post's benchmark instead uses FP32 parameters and gradients with BF16 autocast, so its dtype accounting differs. With 8 GPUs, the same optimizer state is stored eight times.
 
 **Where PP fits.** A model replica can span multiple GPUs through PP and TP, while several such replicas process different data through DP. FSDP / ZeRO-3 provide another way to fit model state by sharding it. [Compare both options and inspect the groups in Distributed Systems](/tutorials/parallelism/#mesh).
 
-**Next: Data Parallelism, part 2, ZeRO's three-stage ledger.** Post #1 showed that all-reduce consists of reduce-scatter followed by all-gather. After reduce-scatter, rank $k$ owns the complete reduced gradient for shard $k$. ZeRO lets that rank **store and update only** the matching optimizer-state shard, then all-gathers the updated parameters. Communication remains nearly unchanged while model-state memory is divided by $N$. The next post measures per-GPU memory across ZeRO stages 1, 2 and 3.
+**Next: Data Parallelism, part 2, ZeRO's three-stage ledger.** chapter #1 showed that all-reduce consists of reduce-scatter followed by all-gather. After reduce-scatter, rank $k$ owns the complete reduced gradient for shard $k$. ZeRO lets that rank **store and update only** the matching optimizer-state shard, then all-gathers the updated parameters. Communication remains nearly unchanged while model-state memory is divided by $N$. The next chapter measures per-GPU memory across ZeRO stages 1, 2 and 3.
 
 ## 7. Summary
 
 1. In exact arithmetic, DP's averaged gradient equals the full-batch gradient, so all replicas remain synchronized. The main systems question is how to schedule communication.
 2. DDP uses two techniques. **Bucketing** turns about 150 small collectives into roughly 20 larger ones, and **overlap** launches ready buckets during backward on a separate NCCL stream.
-3. Bucket size produces a U-shaped performance curve, with the 25 MB default at the minimum. The single-bucket overhead of 49.8 ms matches post #1's bandwidth estimate within 2%, and the best setting hides half of that cost for 83% scaling efficiency.
+3. Bucket size produces a U-shaped performance curve, with the 25 MB default at the minimum. The single-bucket overhead of 49.8 ms matches chapter #1's bandwidth estimate within 2%, and the best setting hides half of that cost for 83% scaling efficiency.
 4. Gradient accumulation should use `no_sync` so that one synchronization is shared across gas microbatches. With gas=4, scaling efficiency reaches 94%.
 5. DP and DDP do not shard model state, so every rank still stores the 16Ψ ledger. ZeRO addresses this remaining redundancy.
 
@@ -123,13 +124,13 @@ DDP reduces the visible **time** spent on communication but does not reduce mode
 
 *Environment: 8× RTX PRO 6000 Blackwell, PyTorch 2.9.1, NCCL 2.27.5. Reproduce: `bench_ddp.py` (single-GPU baseline + bucket sweep + no_sync ablation). Benchmark, plotting and schematic code accompanies the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/02-data-parallel-ddp](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/02-data-parallel-ddp).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/02-data-parallel-ddp](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/02-data-parallel-ddp).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_ddp.py</code></summary>

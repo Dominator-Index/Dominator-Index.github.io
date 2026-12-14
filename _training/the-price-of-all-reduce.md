@@ -1,14 +1,15 @@
 ---
-layout: post
+layout: training
+chapter: 1
+short_title: "Ring All-Reduce and bandwidth"
+overview: ring
+permalink: /tutorials/distributed-training/the-price-of-all-reduce/
 title: "The Price Of All-Reduce"
 date: 2026-07-06 10:00:00
 description: "The six collective primitives, a derivation of the 2(N−1)/N·S cost of ring all-reduce, and measurements from a real 8-GPU PCIe machine."
-tags: distributed-training deep-learning
-categories: distributed-training
 thumbnail: assets/img/blog/distributed/01/fig-2-ring-allreduce.png
 toc:
   sidebar: left
-related_posts: false
 ---
 
 > Distributed training is built from six collective communication primitives. This post defines them, derives the exact per-GPU communication volume $2\frac{N-1}{N}S$ for ring all-reduce, and measures their performance on our 8-GPU machine. The benchmark and plotting code are included with the post.
@@ -36,7 +37,7 @@ The table summarizes the data flow, per-GPU send volume and training role of eac
 
 Two properties are especially useful:
 
-1. **all-reduce = reduce-scatter + all-gather.** Reduce-scatter first places the sum of shard $k$ on rank $k$. All-gather then distributes every completed shard to every rank. Their communication volumes add up to $\frac{N-1}{N}S + \frac{N-1}{N}S = 2\frac{N-1}{N}S$. NCCL implements all-reduce using this two-phase structure. ZeRO uses the same identity but performs local computation between the two phases (post #3).
+1. **all-reduce = reduce-scatter + all-gather.** Reduce-scatter first places the sum of shard $k$ on rank $k$. All-gather then distributes every completed shard to every rank. Their communication volumes add up to $\frac{N-1}{N}S + \frac{N-1}{N}S = 2\frac{N-1}{N}S$. NCCL implements all-reduce using this two-phase structure. ZeRO uses the same identity but performs local computation between the two phases (chapter #3).
 2. **The `all-` primitives have no root**, so every rank has the same role. Broadcast, scatter and gather use a root rank, whose link can become the bottleneck. Section 4 shows this difference in the measurements.
 
 In PyTorch they map one-to-one onto `torch.distributed`:
@@ -87,7 +88,7 @@ where $$B$$ is the one-directional link bandwidth and $$\alpha$$ the fixed per-s
 - **Large $S$:** the bandwidth term dominates, so $T \approx 2S/B$ and depends only weakly on $N$.
 - **Small $S$:** the latency term dominates, so $T \approx 2(N-1)\alpha$. Increasing the tensor size has little effect, while increasing $N$ raises the cost linearly.
 
-The boundary between the regimes is directly visible in the measurements (§4.3), and it is the entire reason DDP buckets small gradients into big ones (post #2).
+The boundary between the regimes is directly visible in the measurements (§4.3), and it is the entire reason DDP buckets small gradients into big ones (chapter #2).
 
 ## 3. Understanding algbw and busbw
 
@@ -143,11 +144,11 @@ The left panel reports algbw and shows that larger groups are slower: 8 GPUs pro
 
 For $S \le 64$ KiB, the time curve is nearly flat. At $N{=}8$, a 4 KiB all-reduce and a 64 KiB all-reduce both take about 60–70 µs despite the 16× difference in bytes. The operation is dominated by the latency term $2(N-1)\alpha$. This latency floor rises from about 11 µs at $N{=}2$ to about 65 µs at $N{=}8$. Bandwidth begins to dominate at roughly 1 MiB on this machine.
 
-A GPT-2 LayerNorm weight occupies only a few kilobytes. If a 124M model all-reduced each of its roughly 150 parameter tensors separately, the latency alone would be about $150 \times 65\,\mu\text{s} \approx 10$ ms per step. That is almost half the roughly 25 ms needed to synchronize the entire 250 MB bf16 model in one call, even though the small tensors contain only about 0.1% as many bytes. DDP avoids this overhead by grouping small gradients into larger buckets, the subject of the next post.
+A GPT-2 LayerNorm weight occupies only a few kilobytes. If a 124M model all-reduced each of its roughly 150 parameter tensors separately, the latency alone would be about $150 \times 65\,\mu\text{s} \approx 10$ ms per step. That is almost half the roughly 25 ms needed to synchronize the entire 250 MB bf16 model in one call, even though the small tensors contain only about 0.1% as many bytes. DDP avoids this overhead by grouping small gradients into larger buckets, the subject of the next chapter.
 
 ## 5. Reading along in real source
 
-**PyTorch DDP** uses these same collective calls. It runs one `all_reduce` for each gradient bucket. The bucketing code is in `torch/csrc/distributed/c10d/reducer.cpp` and is called from `torch.nn.parallel.DistributedDataParallel`. ZeRO and FSDP instead use `reduce_scatter_tensor` and `all_gather_into_tensor`, as described in posts #3 and #4.
+**PyTorch DDP** uses these same collective calls. It runs one `all_reduce` for each gradient bucket. The bucketing code is in `torch/csrc/distributed/c10d/reducer.cpp` and is called from `torch.nn.parallel.DistributedDataParallel`. ZeRO and FSDP instead use `reduce_scatter_tensor` and `all_gather_into_tensor`, as described in chapters #3 and #4.
 
 **NCCL:** channel construction is handled by the topology engine (`ncclTopoCompute`), while the two-phase pipelined ring is implemented in `src/device/all_reduce.h`. NCCL selects among ring and tree algorithms and the LL, LL128 and Simple protocols based on message size. The small change in the broadcast curve near 1 MiB in fig-4 reflects one such protocol transition.
 
@@ -160,19 +161,19 @@ A GPT-2 LayerNorm weight occupies only a few kilobytes. If a 124M model all-redu
 3. Busbw enables fairer comparisons across primitives. The four ring-based collectives share the same bottleneck-link plateau, while rooted primitives approach one-way PCIe bandwidth, producing a 2.5× difference on the same machine.
 4. This machine's numbers (pure PCIe, dual NUMA): ring collectives ~18 GB/s, point-to-point one-way ~50 GB/s, latency floor 11→65 µs ($$N$$: 2→8), bandwidth/latency boundary ~1 MiB.
 
-**Next: Data Parallelism, part 1, from DP to DDP.** Gradient synchronization sends $2\frac{N-1}{N}S$ bytes per GPU on every step. DDP reduces its visible cost by combining small gradients into buckets and overlapping communication with backward computation. The next post sweeps `bucket_cap_mb` from 1 to 500 to measure both effects.
+**Next: Data Parallelism, part 1, from DP to DDP.** Gradient synchronization sends $2\frac{N-1}{N}S$ bytes per GPU on every step. DDP reduces its visible cost by combining small gradients into buckets and overlapping communication with backward computation. The next chapter sweeps `bucket_cap_mb` from 1 to 500 to measure both effects.
 
 ---
 
 *Environment: 8× RTX PRO 6000 Blackwell, PyTorch 2.9.1, NCCL 2.27.5. Reproduce: `torchrun --standalone --nproc_per_node={2,4,8} bench_collectives.py`. Benchmark, plotting and schematic-generation code accompanies the series.*
 
-*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this post live in [assets/blog/code/01-collective-communication](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/01-collective-communication).*
+*All benchmark scripts, schematic generators, plotting code and raw result CSVs for this chapter live in [assets/blog/code/01-collective-communication](https://github.com/Dominator-Index/Dominator-Index.github.io/tree/main/assets/blog/code/01-collective-communication).*
 
 ---
 
 ## Appendix: The Code That Ran
 
-Every number in this post comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
+Every number in this chapter comes from the scripts below, embedded verbatim. Plotting and schematic code plus the raw result CSVs live in the folder linked above.
 
 <details markdown="1">
 <summary><code>bench_collectives.py</code></summary>

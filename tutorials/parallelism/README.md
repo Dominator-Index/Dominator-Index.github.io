@@ -2,7 +2,7 @@
 
 Public URL: https://dominator-index.github.io/tutorials/parallelism/
 
-A bilingual companion to the distributed-training blog series. Nine numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, a GPipe training step, and authored top-2 expert routes.
+A bilingual companion to the distributed training chapters. Nine numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, a GPipe training step, and authored top-2 expert routes.
 
 - `index.html`: Chinese source narrative, numbered references, controls, and reading links. It remains readable without JavaScript.
 - `translations.js`: English translations keyed by normalized Chinese text, used by the shared KV Lab `i18n.js`. Update both languages together.
