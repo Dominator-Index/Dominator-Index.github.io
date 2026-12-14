@@ -200,6 +200,7 @@
               <h2>为什么 PP 不会一直等前一张卡？</h2>
             </div>
           </div>
+          <h3>同步流水线并行 · GPipe 与 1F1B</h3>
           <p>Stage 是模型沿计算顺序切出的一段。这里用四张 GPU 训练一个含 12 个 Transformer block 的语言模型，每张卡负责一个 stage。把 16 条序列分成四个微批次，每批四条。四张卡接力处理同一批数据。</p>
           <p>先跟着第一个微批次走。F1 把激活从第一张卡传到最后一张卡，B1 沿相反方向传回损失对激活的梯度。数字 1 标记数据批次，行号标记模型阶段。</p>
           <div class="experiment-card">
@@ -239,6 +240,18 @@
           </p>
           <a class="cite" href="#ref-01">[01]</a> <a class="cite" href="#ref-04">[04]</a
           ><a href="/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/">继续阅读：PP 推导与实测 →</a>
+          <h3 id="async-pipeline">异步流水线并行 · 什么时候更新权重？</h3>
+          <p>看同一张卡上的两个微批次。F 是前向，B 是反向，U 是优化器更新，括号里是参数版本。这里只画本地事件顺序，省略等待。沿着第 2 批的 F2 和 B2 比较两行。</p>
+          <div class="callout">
+            <strong>同步更新</strong>
+            <p>F1(v0) → <b>F2(v0)</b> → B1(v0) → <b>B2(v0)</b> → U(v1)</p>
+            <strong>异步更新 · 直接读取当前权重</strong>
+            <p>F1(v0) → <b>F2(v0)</b> → B1(v0) → U(v1) → <b>B2(v1)</b> → U(v2)</p>
+          </div>
+          <p>同步 1F1B 可以交替做前向和反向，只要同一步内使用一致的权重版本。判断是否异步，要看更新能否越过仍在等待反向的微批次。下排中，第 1 批先触发更新，第 2 批返回的梯度却对应旧输出。</p>
+          <p>如果 B2 改用保存的 v0，就能恢复这段前向对应的导数链，但算出的梯度仍要应用到 v1。前一种问题是前后向不一致，后一种是梯度过期。</p>
+          <p><a href="fresco.html">Fresco · 更新时如何保护在途激活 →</a><br>
+          <a href="basis-rotation.html">Basis Rotation · 为什么旧梯度会引起振荡 →</a></p>
         </section>
         <section id="experts" class="chapter">
           <div class="chapter-heading">

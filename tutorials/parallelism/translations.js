@@ -177,3 +177,15 @@ Object.assign(window.KV_TRANSLATIONS, {
 });
 
 window.KV_TRANSLATIONS["阅读图解 →"] = "Read the illustrated guide →";
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "同步流水线并行 · GPipe 与 1F1B": "Synchronous PP · GPipe and 1F1B",
+  "异步流水线并行 · 什么时候更新权重？": "Asynchronous PP · When do weights change?",
+  "看同一张卡上的两个微批次。F 是前向，B 是反向，U 是优化器更新，括号里是参数版本。这里只画本地事件顺序，省略等待。沿着第 2 批的 F2 和 B2 比较两行。": "Follow two microbatches on one GPU. F means forward, B means backward and U is an optimizer step. Parentheses show the weight version. These local traces omit waiting. Compare F2 and B2 across the two rows.",
+  "同步更新": "Synchronous update",
+  "异步更新 · 直接读取当前权重": "Asynchronous updates using current weights",
+  "同步 1F1B 可以交替做前向和反向，只要同一步内使用一致的权重版本。判断是否异步，要看更新能否越过仍在等待反向的微批次。下排中，第 1 批先触发更新，第 2 批返回的梯度却对应旧输出。": "Synchronous 1F1B can alternate forward and backward while keeping a consistent weight version within a step. The key question is whether updates can overtake pending microbatches. In the second row, batch 1 triggers an update while the signal coming back for batch 2 still refers to its old output.",
+  "如果 B2 改用保存的 v0，就能恢复这段前向对应的导数链，但算出的梯度仍要应用到 v1。前一种问题是前后向不一致，后一种是梯度过期。": "If B2 uses a saved copy of v0, its local derivative chain matches forward again. The resulting gradient must still be applied to v1. The first problem is forward/backward inconsistency. The second is gradient staleness.",
+  "Fresco · 更新时如何保护在途激活 →": "Fresco · Protecting in-flight activations →",
+  "Basis Rotation · 为什么旧梯度会引起振荡 →": "Basis Rotation · Why stale gradients can cause oscillation →"
+});
