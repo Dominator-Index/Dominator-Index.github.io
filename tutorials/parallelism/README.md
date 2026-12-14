@@ -2,7 +2,7 @@
 
 Public URL: https://dominator-index.github.io/tutorials/parallelism/
 
-A bilingual companion to the distributed-training blog series. Eight numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, a forward pipeline, and authored top-2 expert routes.
+A bilingual companion to the distributed-training blog series. Eight numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, a GPipe training step, and authored top-2 expert routes.
 
 - `index.html`: Chinese source narrative, numbered references, controls, and reading links. It remains readable without JavaScript.
 - `translations.js`: English translations keyed by normalized Chinese text, used by the shared KV Lab `i18n.js`. Update both languages together.
@@ -15,7 +15,7 @@ Language and theme preferences are shared with KV Cache Lab. `?lang=zh` / `?lang
 
 ## Scope of the diagrams
 
-The GPU grid fixes 16 GPUs, 32 dense layers, and CP=1. It shows logical groups, not rack topology. The pipeline assumes equal stage times and no transfer overhead, and shows forward only. Expert routes and normalized weights are authored teaching data. They are not benchmarks or configurations of the cited models. EP group accounting follows MiniMax-01's explicitly attributed definitions.
+The GPU grid fixes 16 GPUs, 32 dense layers, and CP=1. It shows logical groups, not rack topology. The pipeline assumes equal stage times and no transfer overhead, and shows forward and backward for a 12-block model. Expert routes and normalized weights are authored teaching data. They are not benchmarks or configurations of the cited models. EP group accounting follows MiniMax-01's explicitly attributed definitions.
 
 ## Validation
 

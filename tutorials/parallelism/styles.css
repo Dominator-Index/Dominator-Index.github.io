@@ -121,24 +121,6 @@
   height: auto;
   font-family: inherit;
 }
-.pipe-empty {
-  fill: var(--soft);
-  stroke: var(--line);
-}
-.pipe-work {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
-}
-.pipe-current {
-  fill: var(--purple-soft);
-  stroke: var(--purple);
-}
-.pipe-label {
-  fill: var(--ink);
-}
-.pipe-muted {
-  fill: var(--muted);
-}
 .ep-route {
   background: var(--soft);
   border-radius: 10px;
@@ -270,4 +252,119 @@
     display: block;
     padding: 4px;
   }
+}
+#stage-map {
+  --flow: var(--accent);
+  --tint: var(--accent-soft);
+  padding-top: 12px;
+}
+#stage-map.reverse {
+  --flow: var(--purple);
+  --tint: var(--purple-soft);
+}
+.stage-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.stage-card strong {
+  min-width: 112px;
+}
+.stage-card small {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 13px;
+}
+.stage-card span:empty {
+  display: none;
+}
+.stage-card.focus {
+  color: var(--flow);
+  background: var(--tint);
+  border-color: var(--flow);
+}
+.stage-card:not(:last-child)::after {
+  content: "↓";
+  position: absolute;
+  bottom: -19px;
+  left: 48px;
+  line-height: 18px;
+  font-size: 18px;
+  color: var(--flow);
+}
+.reverse .stage-card:not(:last-child)::after {
+  content: "↑";
+}
+#pipe-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+#pipe-actions button {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 44px;
+  min-height: 40px;
+}
+#pipe-actions #play-pipe {
+  background: var(--accent-soft);
+  color: var(--accent);
+  min-width: 100px;
+}
+#pipe-actions button:disabled {
+  opacity: 0.4;
+}
+#pipe-trace {
+  min-height: 4em;
+}
+#pipe-svg {
+  position: relative;
+}
+#pipe-svg table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  min-width: 100%;
+  width: max-content;
+  margin: 0;
+  font-size: 12px;
+}
+#pipe-svg :is(th, td) {
+  padding: 4px;
+  min-width: 34px;
+  text-align: center;
+  border: none;
+  border-radius: 5px;
+  line-height: 1.45;
+  background: var(--soft);
+  color: var(--muted);
+}
+#pipe-svg th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 84px;
+  background: var(--surface);
+  z-index: 1;
+}
+#pipe-svg .F {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+#pipe-svg .B {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+#pipe-svg .now {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  font-weight: bold;
 }

@@ -1,4 +1,6 @@
 window.KV_TRANSLATIONS = {
+  "Stage 是模型中连续的一段。前向时，各段把激活传给下一段。反向时，最后一段从损失开始求导，各段累积本地参数梯度，把输入梯度传回上一段。": "A stage is a contiguous part of the model. Forward sends activations to the next stage. Backward starts at the loss. Each stage accumulates its own parameter gradients and sends input gradients to the previous stage.",
+  "逐步播放 12 层模型的前向与反向 →": "Step through forward and backward in a 12-block model →",
   跳到正文: "Skip to content",
   博客系列: "Blog",
   深色模式: "Dark mode",

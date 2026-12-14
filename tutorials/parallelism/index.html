@@ -199,10 +199,8 @@
               <h2>为什么 PP 不会一直等前一张卡？</h2>
             </div>
           </div>
-          <p>
-            同一个 microbatch 要依次经过所有 stage。当它前进到第二个 stage 时，第一个 stage 就可以处理下一个 microbatch。下图只展示前向传播，每个 Fₙ
-            表示 microbatch n 在该 stage 的工作。
-          </p>
+          <p>Stage 是模型沿计算顺序切出的一段。这里用四张 GPU 训练一个含 12 个 Transformer block 的语言模型，每张卡负责一个 stage。把 16 条序列分成四个微批次，每批四条。四张卡接力处理同一批数据。</p>
+          <p>先跟着第一个微批次走。F1 把激活从第一张卡传到最后一张卡，B1 沿相反方向传回损失对激活的梯度。数字 1 标记数据批次，行号标记模型阶段。</p>
           <div class="experiment-card">
             <div class="lab-controls">
               <label for="pipe-p"
@@ -219,12 +217,17 @@
                   <option value="8">8</option>
                   <option value="16">16</option>
                 </select></label
-              ><label for="pipe-slot">查看时间槽<input id="pipe-slot" type="range" min="0" max="6" value="2" /></label>
+              ><label for="pipe-slot">查看时间槽<input id="pipe-slot" type="range" min="0" max="13" value="0" /></label>
             </div>
-            <div id="pipe-svg" class="diagram-scroll"></div>
+            <div id="stage-map"></div>
+            <div id="pipe-actions"><button id="prev-slot" type="button">←</button><button id="play-pipe" type="button"></button><button id="next-slot" type="button">→</button></div>
+            <p id="pipe-trace"></p>
+            <div id="pipe-svg" class="diagram-scroll" tabindex="0"></div>
             <p id="pipe-stats" class="lab-note" aria-live="polite"></p>
           </div>
-          <div class="equation">T<sub>forward</sub> = (m + p − 1)τ &nbsp; · &nbsp; idle fraction = (p − 1) / (m + p − 1)</div>
+          <p>这里采用 GPipe，所有前向结束后再按微批次编号做反向。默认配置下，F1 在第 4 个时隙算完损失，B1 到第 8 个时隙才开始。各卡累积全部微批次的参数梯度，最后统一更新一次。</p>
+          <p>示例中 Embedding 和 LM Head 各有一份独立权重。如果共享权重且首尾各存一个副本，更新前要把两处的梯度贡献相加，并保持副本一致。最终归一化和 LM Head 也占用算力和显存，所以均分 block 未必能均衡负载。</p>
+          <div class="equation">T<sub>F+B</sub> = (m + p − 1)(τ<sub>F</sub> + τ<sub>B</sub>) &nbsp; · &nbsp; idle fraction = (p − 1) / (m + p − 1)</div>
           <p>
             这个公式假设各 stage 用时相同，通信与调度额外成本为零。均衡的 GPipe
             前向与反向各自填充、排空流水线，也得到相同的空闲比例。真实运行还会受阶段不均衡、小矩阵效率、链路竞争和调度方式影响。

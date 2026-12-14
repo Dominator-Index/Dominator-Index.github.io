@@ -22,13 +22,15 @@ for (const pp of [1, 2, 4])
 for (const p of [2, 4, 8])
   for (const m of [1, 2, 4, 8, 16]) {
     const c = C.pipeline(p, m);
-    assert.equal(c.slots, m + p - 1);
-    assert.equal(c.cells.flat().filter((v) => v !== null).length, p * m);
+    assert.equal(c.slots, 2 * (m + p - 1));
+    assert.equal(c.cells.flat().filter((v) => v !== null).length, 2 * p * m);
     for (let stage = 0; stage < p; stage++)
       for (let micro = 0; micro < m; micro++) {
-        const slot = c.cells[stage].indexOf(micro);
-        assert.equal(slot, stage + micro);
-        if (stage > 0) assert.equal(c.cells[stage - 1][slot - 1], micro);
+        const f = "F" + (micro + 1), b = "B" + (micro + 1);
+        const start = c.cells[stage].indexOf(f), end = c.cells[stage].indexOf(b);
+        assert(start >= 0 && end > start && end >= c.slots / 2);
+        if (stage > 0) assert.equal(c.cells[stage - 1][start - 1], f);
+        if (stage < p - 1) assert.equal(c.cells[stage + 1][end - 1], b);
       }
     assert(Math.abs(c.idle - c.cells.flat().filter((v) => v === null).length / (p * c.slots)) < 1e-12);
   }

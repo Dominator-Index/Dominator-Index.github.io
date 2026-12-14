@@ -23,22 +23,24 @@
           ? r.d === selected.d && r.p === selected.p
           : kind === "PP"
             ? r.d === selected.d && r.t === selected.t
-            : r.p === selected.p && r.t === selected.t
+            : r.p === selected.p && r.t === selected.t,
       )
       .map((r) => r.rank);
   }
   function pipeline(p, m) {
-    const slots = m + p - 1;
+    const half = m + p - 1,
+      slots = 2 * half;
     return {
       p,
       m,
       slots,
-      idle: (p - 1) / slots,
+      idle: (p - 1) / half,
       cells: Array.from({ length: p }, (_, stage) =>
         Array.from({ length: slots }, (_, slot) => {
-          const microbatch = slot - stage;
-          return microbatch >= 0 && microbatch < m ? microbatch : null;
-        })
+          const forward = slot < half;
+          const microbatch = forward ? slot - stage : slot - half - (p - 1 - stage);
+          return microbatch >= 0 && microbatch < m ? (forward ? "F" : "B") + (microbatch + 1) : null;
+        }),
       ),
     };
   }
