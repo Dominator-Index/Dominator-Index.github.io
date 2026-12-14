@@ -68,8 +68,8 @@ window.KV_TRANSLATIONS = {
   "定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher 表示这一假设。在该条件下双侧旋转最小化逐元素绝对值之和。实际训练用近似基，并需付出刷新和旋转开销。":
     "Theorem 3.1 assumes a Kronecker-factored empirical Fisher representation of the Hessian. Under that condition bilateral rotation minimizes the sum of absolute matrix entries. Training uses estimated bases and pays for refreshing and applying them.",
   "两个比值，两个问题": "Two ratios answer different questions",
-  "固定 95M 模型。图 (b) 固定 P = 32，对比达到相同训练损失的步数，作者报告比最好的对照少 71.6%。图 (c–e) 固定算法，比较 P = 32 和 P = 1。Basis Rotation 的步数比为 1.27，Nesterov 为 4.24。":
-    "The model stays at 95M parameters. Panel (b) holds P = 32 fixed and compares steps to equal training loss. The authors report 71.6% fewer steps than the strongest baseline in that comparison. Panels (c–e) hold the method fixed and compare P = 32 with P = 1. The ratios are 1.27 for Basis Rotation and 4.24 for Nesterov.",
+  "固定 95M 模型。图 (b) 固定 P = 32，对比达到相同训练损失的步数，作者报告比最好的对照少 71.6%。图 (c–e) 固定算法，比较 P = 32 和 P = 1。Basis Rotation 的步数比为 1.27。图 5 和表 3 对 PipeDream-LR、Nesterov 的 4.24 和 5.43 标注顺序相反，但两处都显示这两种基线至少需要原来 4.24 倍的步数。":
+    "The model stays at 95M parameters. Panel (b) holds P = 32 fixed and compares steps to equal training loss. The authors report 71.6% fewer steps than the strongest baseline in that comparison. Panels (c–e) hold the method fixed and compare P = 32 with P = 1. Basis Rotation takes 1.27 times as many steps. Figure 5 and Table 3 reverse the assignment of 4.24 and 5.43 to PipeDream-LR and Nesterov. Both show that each baseline needs at least 4.24 times as many steps.",
   "附录的更多优化器对照中，SOAP 的比值为 1.34，和 1.27 接近。图 20 的 81.7% 来自另外的 3B 模型部分训练曲线。不能把它当成墙钟加速比例，也不能拿它与 Fresco 的百分比直接排名。":
     "The appendix reports a nearby ratio of 1.34 for SOAP. The 81.7% figure in Figure 20 comes from partial training curves for a separate 3B model. It does not measure wall-clock speedup or support a direct ranking against Fresco.",
   "复现时可以同时记录延迟梯度与当前梯度的夹角，以及每步耗时。前者检验方向是否更可靠，后者判断额外的旋转成本有没有抵消步数收益。":
