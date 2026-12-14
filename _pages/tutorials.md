@@ -58,19 +58,19 @@ nav_order: 6
 </nav>
 <script>
 (function () {
-  const nav = document.querySelector(".tutorial-index");
-  const toggle = document.getElementById("catalog-lang");
-  const labels = nav.querySelectorAll("[data-zh]");
-  labels.forEach(el => el.dataset.en = el.textContent);
+  var nav = document.querySelector(".tutorial-index");
+  var toggle = document.getElementById("catalog-lang");
+  var labels = nav.querySelectorAll("[data-zh]");
+  labels.forEach(function (el) { el.dataset.en = el.textContent; });
   function show(lang) {
     nav.lang = lang;
     toggle.textContent = lang === "en" ? "中文" : "English";
-    labels.forEach(el => el.textContent = el.dataset[lang]);
-    try { localStorage.setItem("kv-lab-language", lang); } catch {}
+    labels.forEach(function (el) { el.textContent = el.dataset[lang]; });
+    try { localStorage.setItem("kv-lab-language", lang); } catch (error) {}
   }
-  toggle.onclick = () => show(nav.lang === "en" ? "zh" : "en");
-  let lang = "en";
-  try { lang = localStorage.getItem("kv-lab-language") || lang; } catch {}
+  toggle.onclick = function () { show(nav.lang === "en" ? "zh" : "en"); };
+  var lang = "en";
+  try { lang = localStorage.getItem("kv-lab-language") || lang; } catch (error) {}
   show(lang === "zh" ? "zh" : "en");
 })();
 </script>
