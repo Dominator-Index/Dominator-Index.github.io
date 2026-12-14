@@ -27,22 +27,34 @@
       )
       .map((r) => r.rank);
   }
-  function pipeline(p, m) {
+  function pipeline(p, m, mode = "GPipe") {
     const half = m + p - 1,
       slots = 2 * half;
-    return {
-      p,
-      m,
-      slots,
-      idle: (p - 1) / half,
-      cells: Array.from({ length: p }, (_, stage) =>
-        Array.from({ length: slots }, (_, slot) => {
-          const forward = slot < half;
-          const microbatch = forward ? slot - stage : slot - half - (p - 1 - stage);
-          return microbatch >= 0 && microbatch < m ? (forward ? "F" : "B") + (microbatch + 1) : null;
-        }),
-      ),
-    };
+    const cells = Array.from({ length: p }, () => Array(slots).fill(null));
+    // Stage-local order. Each pass also waits for the adjacent stage to finish.
+    const queues = cells.map((_, stage) => {
+      const warmup = mode === "1F1B" ? Math.min(p - stage, m) : m;
+      const tasks = [];
+      for (let n = 1; n <= m; n++) {
+        tasks.push("F" + n);
+        if (n >= warmup) tasks.push("B" + (n - warmup + 1));
+      }
+      for (let n = m - warmup + 2; n <= m; n++) tasks.push("B" + n);
+      return tasks;
+    });
+    const ready = cells.map(() => new Set());
+    for (let j = 0; j < slots; j++) {
+      queues.forEach((q, i) => {
+        const task = q[0];
+        if (!task) return;
+        const source = task[0] === "F" ? i - 1 : i + 1;
+        if (!ready[source] || ready[source].has(task)) cells[i][j] = q.shift();
+      });
+      cells.forEach((row, i) => {
+        if (row[j]) ready[i].add(row[j]);
+      });
+    }
+    return { p, m, slots, cells, mode, idle: (p - 1) / half };
   }
   // Authored top-2 routes, not measurements or a learned router.
   const routes = [

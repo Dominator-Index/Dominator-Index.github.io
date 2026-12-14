@@ -2,7 +2,7 @@
 layout: training
 chapter: 10
 short_title: "Combining DP, TP, PP and EP"
-overview: mesh
+lead: "On sixteen GPUs, how many independent batches can you process? Build a parallel layout and trace a token through dense layers and routed experts."
 permalink: /tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/
 title: "Putting DP, TP, PP, and EP Together"
 date: 2026-12-08 00:00:00
@@ -11,15 +11,9 @@ toc:
   sidebar: left
 ---
 
-> Start with three questions: what does each GPU store, which GPUs jointly process one example, and which tensors cross devices? This companion to the distributed-training series connects the individual techniques to complete training systems. Its diagrams are teaching examples, while the model configurations below come from named technical reports.
-
-**[Open Distributed Systems: 中文 / English]({{ '/tutorials/parallelism/' | relative_url }})**
-
-The interactive companion contains three experiments: assign 16 GPUs to DP/PP/TP groups, inspect a pipeline one time slot at a time, and follow top-2 MoE routes to their experts. It supports light and dark themes and printing to PDF.
-
 ## 1. A large model can use several kinds of parallelism
 
-Ordinary DDP replicates the model and splits the batch. A 70B model already needs about 140 GB for BF16 weights, before training state and activations. Adding DDP replicas improves throughput but leaves this per-replica storage requirement intact.
+DistributedDataParallel (DDP) replicates the model and splits the batch. A 70B model already needs about 140 GB for BF16 weights, before training state and activations. Adding DDP replicas improves throughput but leaves this per-replica storage requirement intact.
 
 FSDP and ZeRO-3 change that requirement by sharding model state. A rank gathers the weights needed by its current computation unit, computes on its own data, and can release the gathered weights afterward. Many models can therefore train without PP. The choice depends on memory, communication, topology, and schedule efficiency. [1, 2]
 
@@ -62,7 +56,7 @@ The trade-off involves more than fitting parameters. Small microbatches may prod
 
 A practical choice is to measure the smallest workable combination of TP, PP, state sharding, and context parallelism, then compare configurations at the same workload and training objective. Fast links often favor TP within a node. PP can span nodes, provided boundary communication and pipeline idle time remain manageable.
 
-**[Change the microbatch count and inspect the pipeline →]({{ '/tutorials/parallelism/#pipeline' | relative_url }})** The diagram illustrates dependencies, not measured GPU timing.
+[Compare GPipe and 1F1B](/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/#2-bubble-geometry-a-derivation-by-counting-grid-cells) The diagram illustrates dependencies, not measured GPU timing.
 
 ## 4. EP follows the router
 

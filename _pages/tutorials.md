@@ -60,16 +60,8 @@ nav_order: 6
 <a href="{{ '/tutorials/distributed-training/splitting-the-sequence/' | relative_url }}"><small>06</small><span data-zh="序列并行与上下文并行">Sequence and context parallelism</span></a>
 </details>
 <details id="pp" open><summary data-zh="流水线并行 (PP)">Pipeline Parallelism (PP)</summary>
-<details id="sync" open><summary data-zh="同步流水线并行">Synchronous PP</summary>
-<a href="{{ '/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/' | relative_url }}"><small>07</small><span data-zh="GPipe、1F1B 与流水线气泡">GPipe, 1F1B and pipeline bubbles</span></a>
-<a class="sub" href="{{ '/tutorials/parallelism/' | relative_url }}#pipeline"><small>↳</small><span data-zh="动画 · 流水线前向与反向">Animation · Forward and backward</span></a>
-<a class="sub" href="{{ '/tutorials/parallelism/training.html' | relative_url }}#pipe"><small>↳</small><span data-zh="四卡 GPipe 实测">GPipe timings on four GPUs</span></a>
-</details>
-<details id="async" open><summary data-zh="异步流水线并行">Asynchronous PP</summary>
-<a href="{{ '/tutorials/parallelism/' | relative_url }}#async-pipeline"><small>↳</small><span data-zh="参数版本与梯度延迟">Weight versions and stale gradients</span></a>
-<a href="{{ '/tutorials/parallelism/fresco.html' | relative_url }}"><small>↳</small>Fresco · NeurIPS 2026</a>
-<a href="{{ '/tutorials/parallelism/basis-rotation.html' | relative_url }}"><small>↳</small>Basis Rotation · ICML 2026</a>
-</details>
+<a href="{{ '/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/' | relative_url }}"><span data-zh="同步流水线并行">Synchronous PP</span></a>
+<a href="{{ '/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/' | relative_url }}#async-pipeline"><span data-zh="异步流水线并行">Asynchronous PP</span></a>
 </details>
 <details id="precision"><summary data-zh="精度与优化器">Precision and optimizers</summary>
 <a href="{{ '/tutorials/distributed-training/the-bf16-bargain/' | relative_url }}"><small>08</small><span data-zh="BF16 与混合精度">BF16 and mixed precision</span></a>
@@ -111,6 +103,7 @@ nav_order: 6
   if (requested === "zh" || requested === "en") lang = requested;
   function revealGroup() {
     var group = document.getElementById(location.hash === "#training" ? "distributed" : location.hash.slice(1));
+    if (location.hash === "#sync" || location.hash === "#async") group = document.getElementById("pp");
     if (!group || !nav.contains(group)) return;
     var node = group;
     while (node && node !== nav) {

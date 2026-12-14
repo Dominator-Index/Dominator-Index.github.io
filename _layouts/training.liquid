@@ -1,25 +1,65 @@
 ---
-layout: default
 ---
 {% assign lessons = site.training | sort: 'chapter' %}
 {% assign previous = page.chapter | minus: 1 %}
 {% assign following = page.chapter | plus: 1 %}
-<div class="post">
-  <header class="post-header">
-    {% assign groups = "foundations,foundations,sharding,sharding,sharding,model,model,sync,precision,precision,hybrid" | split: "," %}
-    {% assign index = page.chapter %}
-    <a href="{{ '/tutorials/' | relative_url }}#{{ groups[index] }}">Distributed Systems</a> · Chapter {{ page.chapter }}
-    <h1 class="post-title mt-2">{{ page.title }}</h1>
-    <p><a href="{{ '/tutorials/parallelism/training.html' | relative_url }}#{{ page.overview }}">中文 / English · Interactive overview</a></p>
+{% assign groups = "foundations,foundations,sharding,sharding,sharding,model,model,pp,precision,precision,hybrid" | split: "," %}
+{% assign index = page.chapter %}
+{% assign lab = '/tutorials/parallelism/' | relative_url %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ page.title | escape }} · Zhuoli Ouyang</title>
+  <meta name="description" content="{{ page.description | escape }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <link rel="icon" href="{{ '/assets/img/favicon.svg' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/tutorials/kv-cache/styles.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ lab }}styles.css">
+  <link rel="stylesheet" href="{{ lab }}chapters.css">
+  <script defer src="{{ lab }}chapters.js"></script>
+  <script defer src="{{ lab }}shell.js"></script>
+  {% if index == 7 %}
+    <script defer src="{{ lab }}compute.js"></script>
+    <script defer src="{{ lab }}pipeline.js"></script>
+  {% endif %}
+  {% include scripts/mathjax.liquid %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ '/tutorials/' | relative_url }}#distributed">
+      <span class="brand-mark" aria-hidden="true">D<span>/</span>S</span>
+      <span><strong>Distributed Systems</strong><small>Zhuoli Ouyang · Research notes</small></span>
+    </a>
+    <div class="top-actions">
+      <a href="{{ '/tutorials/' | relative_url }}#{{ groups[index] }}">Tutorials</a>
+      <button id="theme-button" class="text-button">Dark mode</button>
+      <button id="print-button" class="text-button">Print / PDF</button>
+    </div>
   </header>
-  <article class="post-content" id="markdown-content">{{ content }}</article>
-  <nav class="d-flex justify-content-between flex-wrap border-top pt-3" aria-label="Chapter navigation">
-    {% if previous >= 0 %}
-      <a href="{{ lessons[previous].url | relative_url }}">← {{ lessons[previous].short_title }}</a>
-    {% endif %}
-    <a href="{{ '/tutorials/' | relative_url }}#{{ groups[index] }}">All chapters</a>
-    {% if following < lessons.size %}
-      <a href="{{ lessons[following].url | relative_url }}">{{ lessons[following].short_title }} →</a>
-    {% endif %}
-  </nav>
-</div>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-label">In this chapter <span>{{ index | prepend: '0' | slice: -2, 2 }}</span></div>
+      <nav id="chapter-nav" aria-label="In this chapter"></nav>
+      <div class="reading-progress">
+        <div class="progress-label"><span>Progress</span><span id="progress-value">0%</span></div>
+        <div class="progress-track"><span id="progress-bar"></span></div>
+      </div>
+    </aside>
+    <main id="main">
+      <header class="hero"><div class="eyebrow">DISTRIBUTED SYSTEMS / {{ index | prepend: '0' | slice: -2, 2 }}</div>
+        <h1>{{ page.title }}</h1>
+        <p class="hero-deck">{{ page.lead }}</p>
+      </header>
+      <article id="markdown-content">{{ content }}</article>
+      <nav class="lesson-nav" aria-label="Chapter navigation">
+        {% if previous >= 0 %}<a href="{{ lessons[previous].url | relative_url }}">← {{ lessons[previous].short_title }}</a>{% endif %}
+        {% if following < lessons.size %}<a href="{{ lessons[following].url | relative_url }}">{{ lessons[following].short_title }} →</a>{% endif %}
+      </nav>
+    </main>
+  </div>
+</body>
+</html>

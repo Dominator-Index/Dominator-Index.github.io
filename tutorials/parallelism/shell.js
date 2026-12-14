@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id),
-    t = window.KVI18n.t;
+    t = window.KVI18n?.t ?? ((zh, en) => en);
   let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   try {
     const saved = JSON.parse(localStorage.getItem("kv-lab-theme"));

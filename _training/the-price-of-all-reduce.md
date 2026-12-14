@@ -2,7 +2,7 @@
 layout: training
 chapter: 1
 short_title: "Ring All-Reduce and bandwidth"
-overview: ring
+lead: "Eight GPUs each hold a gradient tensor. Follow one chunk around the ring to count the bytes sent by each GPU and predict the cost of synchronization."
 permalink: /tutorials/distributed-training/the-price-of-all-reduce/
 title: "The Price Of All-Reduce"
 date: 2026-07-06 10:00:00
@@ -12,11 +12,7 @@ toc:
   sidebar: left
 ---
 
-> Distributed training is built from six collective communication primitives. This post defines them, derives the exact per-GPU communication volume $2\frac{N-1}{N}S$ for ring all-reduce, and measures their performance on our 8-GPU machine. The benchmark and plotting code are included with the post.
-
-DDP, ZeRO, FSDP, TP and PP all combine the same six collective communication primitives in different ways. The rest of this series uses these operations to compare communication costs. We therefore begin with three questions: **What does each primitive do? How many bytes does each GPU send? How long does the operation take on real hardware?**
-
-We use the following accounting convention throughout the series:
+A **rank** is one process in the communication group. Here each rank controls one GPU. A **collective** is an operation that all ranks in that group call with matching inputs and outputs.
 
 > **Communication volume is the total number of bytes one GPU sends during one operation.** Here, $S$ is the total size of the logical tensor in bytes, and $N$ is the process-group size. We count sends only. Modern interconnects such as NVLink, PCIe and InfiniBand are full-duplex, and balanced collectives send and receive the same amount of data per GPU.
 
@@ -160,8 +156,6 @@ A GPT-2 LayerNorm weight occupies only a few kilobytes. If a 124M model all-redu
 2. Ring all-reduce makes each GPU send $2\frac{N-1}{N}S < 2S$ bytes, so its per-GPU bandwidth volume remains bounded as $N$ grows. Its latency term, $2(N-1)\alpha$, still grows linearly with $N$ and dominates small-tensor collectives.
 3. Busbw enables fairer comparisons across primitives. The four ring-based collectives share the same bottleneck-link plateau, while rooted primitives approach one-way PCIe bandwidth, producing a 2.5× difference on the same machine.
 4. This machine's numbers (pure PCIe, dual NUMA): ring collectives ~18 GB/s, point-to-point one-way ~50 GB/s, latency floor 11→65 µs ($$N$$: 2→8), bandwidth/latency boundary ~1 MiB.
-
-**Next: Data Parallelism, part 1, from DP to DDP.** Gradient synchronization sends $2\frac{N-1}{N}S$ bytes per GPU on every step. DDP reduces its visible cost by combining small gradients into buckets and overlapping communication with backward computation. The next chapter sweeps `bucket_cap_mb` from 1 to 500 to measure both effects.
 
 ---
 

@@ -2,7 +2,7 @@
 layout: training
 chapter: 3
 short_title: "ZeRO memory accounting"
-overview: zero
+lead: "If eight GPUs apply the same Adam update, why keep eight copies of its state? Follow a single parameter shard through three levels of ZeRO."
 permalink: /tutorials/distributed-training/zero-three-ledgers/
 title: "ZeRO: Three Ledgers, Zero Redundancy"
 date: 2026-07-08 10:00:00
@@ -12,19 +12,17 @@ toc:
   sidebar: left
 ---
 
-> ZeRO separates all-reduce into reduce-scatter and all-gather, then uses the intermediate sharded state to remove replication from the 16Ψ memory ledger. We measure per-GPU memory for GPT-2 Large (770M) across DeepSpeed stages 0, 1, 2 and 3 on 8 GPUs. Two results differ from the theoretical ledger and reveal how the implementation actually manages memory.
-
 ## 1. The problem: DP replicates what it shouldn't
 
-[chapter #2](/tutorials/distributed-training/from-dp-to-ddp/) showed that every DDP rank stores the full ledger from [chapter #0](/tutorials/distributed-training/why-a-single-gpu-is-never-enough/): 2Ψ bytes of bf16 parameters, 2Ψ bytes of bf16 gradients, and 12Ψ bytes of fp32 master parameters and Adam moments. The total is 16Ψ bytes per GPU. With eight GPUs, the same fp32 optimizer state is stored eight times.
+With ordinary DistributedDataParallel (DDP), each GPU keeps a full copy of the training state. For a model with $\Psi$ parameters, consider this mixed-precision Adam configuration. Each replica holds 2Ψ bytes of bf16 parameters, 2Ψ bytes of bf16 gradients, and 12Ψ bytes of fp32 master parameters and Adam moments. The total is 16Ψ bytes per GPU. With eight GPUs, the same fp32 optimizer state is stored eight times.
 
 The largest replicated component is the 12Ψ optimizer state, which is used only during `optimizer.step()`. Adam updates each parameter independently: the update for parameter $i$ depends only on its gradient and its own $m$ and $v$ states. The work can therefore be partitioned by parameter. If rank $k$ updates parameter shard $k$, it needs only the corresponding optimizer-state shard.
 
-The remaining question is how rank $k$ obtains the **fully reduced gradient for shard $k$**. The reduce-scatter operation from chapter #1 provides exactly this output.
+The remaining question is how rank $k$ obtains the **fully reduced gradient for shard $k$**. Reduce-scatter sums corresponding gradients across GPUs and gives each GPU a different slice of the result.
 
 ## 2. ZeRO's key move: split the all-reduce, work in the middle
 
-Chapter #1 showed that **all-reduce = reduce-scatter + all-gather**. After reduce-scatter, rank $k$ holds the complete reduced gradient for shard $k$. ZeRO-1 uses that intermediate result to update the matching parameter and optimizer-state shard locally before the all-gather.
+A ring **all-reduce** has two phases. Reduce-scatter produces reduced shards. All-gather copies every shard to every rank. After reduce-scatter, rank $k$ holds the complete reduced gradient for shard $k$. ZeRO-1 uses that intermediate result to update the matching parameter and optimizer-state shard locally before the all-gather.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/03/fig-1-split-allreduce.svg" class="img-fluid rounded" zoomable=true %}
 
@@ -90,8 +88,6 @@ Stage 3 is the fastest configuration in this experiment, at 276 ms per step comp
 3. The measured stage-1 reduction matches theory within 3%. Stages 1 and 2 use the same memory because DeepSpeed streams gradient buckets, while stage 3 adds about 1.2 GiB of framework buffers. These differences show which tensors are resident and which are transient in the implementation.
 4. Activations are a separate ledger, untouched by ZeRO.
 5. Per-layer prefetch makes stage 3 faster in this experiment. PyTorch provides a native implementation of the same execution model through FSDP.
-
-**Next comes FSDP, PyTorch's native implementation of ZeRO-3-style sharding.** The next chapter compares FlatParameter in FSDP1 with per-parameter DTensor sharding along dim-0 in FSDP2. It also explains the prefetch and reshard timeline and why row-aligned sharding matters for the chapter on sharded optimizers.
 
 ---
 

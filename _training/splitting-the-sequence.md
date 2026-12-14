@@ -2,7 +2,7 @@
 layout: training
 chapter: 6
 short_title: "Sequence and context parallelism"
-overview: context
+lead: "Long prompts can exhaust memory even after the weights are sharded. Find which activations remain replicated and how to split attention across devices."
 permalink: /tutorials/distributed-training/splitting-the-sequence/
 title: "Splitting The Sequence: Megatron-SP And Ring Attention"
 date: 2026-07-11 10:00:00
@@ -12,17 +12,15 @@ toc:
   sidebar: left
 ---
 
-> Sequence parallelism (SP) and context parallelism (CP) both divide the sequence dimension, but they solve different problems. SP removes the LayerNorm and dropout activations left replicated by tensor parallelism. CP distributes the $O(s^2)$ work and memory of long-context attention. A hand-written Ring Attention implementation matches full softmax up to rounding and scales on the same PCIe machine where TP does not.
-
 ## 1. Activations that TP leaves replicated
 
-Chapter #5 showed how TP divides the weights and computation of attention and MLP layers. At TP-region boundaries, however, the forward operation of $f$ replicates $X$ and the forward operation of $g$ all-reduces a complete $Z$. Each rank therefore stores full $[b,s,h]$ activations at the entry and exit of every TP region. LayerNorm and dropout operate between these regions. Their compute cost is small, but their inputs and masks must be retained for backward, so TP does not reduce this activation memory.
+Tensor parallelism (TP) divides each layer across $N$ GPUs. In a typical two-layer block, the input $X$ is replicated and partial outputs are summed on all GPUs to form $Z$. Here $b$ is the batch size, $s$ is the sequence length and $h$ is the hidden width. Each rank therefore stores full $[b,s,h]$ activations at the entry and exit of every TP region. LayerNorm and dropout operate between these regions. Their compute cost is small, but their inputs and masks must be retained for backward, so TP does not reduce this activation memory.
 
 Sequence parallelism (SP, Megatron-LM 2022) uses the fact that **LayerNorm and dropout are independent across tokens**. LayerNorm normalizes each token's $h$-dimensional vector, and dropout is element-wise. The sequence can therefore be divided across ranks without changing either operation.
 
 ## 2. Megatron-SP: replacing all-reduce with all-gather and reduce-scatter
 
-TP regions use the full sequence, while SP regions store only $s/N$ tokens per rank. Converting between these layouts uses the identity from chapter #1: **all-reduce consists of reduce-scatter and all-gather**.
+TP regions use the full sequence, while SP regions store only $s/N$ tokens per rank. Converting between these layouts uses a two-phase decomposition: **all-reduce consists of reduce-scatter and all-gather**.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/06/fig-1-megatron-sp.svg" class="img-fluid rounded" zoomable=true %}
 
@@ -94,8 +92,6 @@ The measurements show two results:
 2. Megatron-SP replaces each relevant all-reduce with an all-gather at the TP-region entrance and a reduce-scatter at the exit. The communication volume is unchanged, while LayerNorm and dropout activation memory is divided by $N$.
 3. In Ring Attention, query blocks remain local while K/V blocks circulate. Online softmax produces the same result as full attention up to floating-point ordering. Other token-local layers need no communication.
 4. On the same PCIe machine, TP does not reduce total time, while CP achieves a 2.4× speedup. The difference follows from their compute-to-communication scaling: $O(s^2/N)$ compute versus $O(s/N)$ communication for CP.
-
-**Next comes pipeline parallelism and the geometry of pipeline bubbles.** DP, TP, SP and CP assign the same type of work to every GPU. Pipeline parallelism instead assigns different layers to different stages. The next chapter compares GPipe and 1F1B schedules and derives and measures their bubble fraction.
 
 ---
 

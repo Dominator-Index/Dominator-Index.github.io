@@ -2,7 +2,7 @@
 layout: training
 chapter: 4
 short_title: "FSDP parameter lifetimes"
-overview: fsdp
+lead: "How can a GPU execute a layer when it stores only part of the weights? Track a block through forward and backward to find the peak memory cost."
 permalink: /tutorials/distributed-training/fsdp-under-the-hood/
 title: "FSDP Under The Hood: ZeRO-3 The PyTorch Way"
 date: 2026-07-09 10:00:00
@@ -12,11 +12,9 @@ toc:
   sidebar: left
 ---
 
-> FSDP1 flattens parameters before sharding, while FSDP2 shards each parameter independently along dim-0. This difference determines what structure remains in each shard. The `reshard_after_forward` option then controls whether full parameters are kept for backward or gathered again. We compare FSDP2 with DDP on GPT-2 Large across 8 GPUs.
-
 ## 1. From ZeRO-3 to FSDP: integrating sharding into PyTorch
 
-[chapter #3](/tutorials/distributed-training/zero-three-ledgers/) described ZeRO-3, where no rank stores complete parameters between operations. Each layer's parameters are all-gathered when needed and released after use. Supporting this execution model requires hooks at module boundaries, scheduled parameter fetches and dedicated communication streams. DeepSpeed adds these mechanisms around PyTorch modules. PyTorch later implemented them natively as **FSDP**, first with flattened parameters and then with per-parameter tensors.
+Fully Sharded Data Parallel (FSDP) distributes parameters, gradients and optimizer state across processes. Under full resharding, each process retains only its parameter shard between operations. Each layer's parameters are all-gathered when needed and released after use. Supporting this execution model requires hooks at module boundaries, scheduled parameter fetches and dedicated communication streams. DeepSpeed adds these mechanisms around PyTorch modules. PyTorch later implemented them natively as **FSDP**, first with flattened parameters and then with per-parameter tensors.
 
 ## 2. Sharding geometry: FSDP1 flattens, FSDP2 cuts rows
 
@@ -93,8 +91,6 @@ The four main measurements are:
 2. FSDP gathers parameters on demand, prefetches the next unit and reshards completed units. `reshard_after_forward` selects whether parameters remain gathered for backward. The measured time and memory differences match estimates from chapter #1 within 10%.
 3. Resident memory falls from 11.76 to 1.27 GiB, a 9.3× reduction consistent with sharding a 16Ψ ledger across 8 GPUs. FSDP2 uses about half the resident memory measured for DeepSpeed stage 3 and is faster than DDP on this PCIe machine, where fp32 reduction is expensive.
 4. The complete-row structure of FSDP2 shards enables the communication-free row-local optimizer operations studied in chapter #9.
-
-**Next comes Tensor Parallelism and Megatron's two matrix cuts.** The methods covered so far shard storage while each layer still performs its full computation. TP instead divides **the computation of a single layer**. The next chapter explains how column and row cuts compose without communication between them, introduces the conjugate operators $f/g$, and derives the cost of four activation all-reduces per layer and training step.
 
 ---
 

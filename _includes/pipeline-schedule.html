@@ -1,0 +1,24 @@
+<div class="experiment-card">
+  <div class="lab-controls schedule-controls">
+    <label for="pipe-mode">Schedule<select id="pipe-mode"><option>GPipe</option><option>1F1B</option></select></label>
+    <label for="pipe-p"
+      >Stages (p)<select id="pipe-p">
+        <option value="2">2</option>
+        <option value="4" selected>4</option>
+        <option value="8">8</option>
+      </select></label
+    ><label for="pipe-m"
+      >Microbatches (m)<select id="pipe-m">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="4" selected>4</option>
+        <option value="8">8</option>
+        <option value="16">16</option>
+      </select></label
+    ><label for="pipe-slot">Time slot<input id="pipe-slot" type="range" min="0" max="13" value="0" /></label>
+  </div>
+  <div id="pipe-actions"><button id="prev-slot" type="button">←</button><button id="play-pipe" type="button"></button><button id="next-slot" type="button">→</button></div>
+  <div id="pipe-svg" class="diagram-scroll" tabindex="0"></div>
+  <p id="pipe-count"></p>
+  <p id="pipe-stats" class="lab-note" aria-live="polite"></p>
+</div>

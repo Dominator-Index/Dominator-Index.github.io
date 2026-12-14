@@ -2,7 +2,7 @@
 layout: training
 chapter: 2
 short_title: "DDP buckets and overlap"
-overview: ddp
+lead: "Two GPUs split one batch. When do their gradients give the same update as one GPU, and how much of the synchronization can overlap with backward?"
 permalink: /tutorials/distributed-training/from-dp-to-ddp/
 title: "From DP To DDP: Buckets, Overlap, And A 25 MB Sweet Spot"
 date: 2026-07-07 10:00:00
@@ -12,24 +12,30 @@ toc:
   sidebar: left
 ---
 
-> Data parallelism computes the same averaged gradient as large-batch training. Its main cost is gradient synchronization. [chapter #1](/tutorials/distributed-training/the-price-of-all-reduce/) derived the cost of one all-reduce. This post shows how PyTorch DDP reduces its visible overhead through bucketing and overlap. We measure nanoGPT-124M on 8 GPUs across a full `bucket_cap_mb` sweep.
+## 1. Why averaging gradients works
+{: #1-the-invariant-equal-sized-local-batches-reproduce-the-full-batch-gradient }
 
-## 1. The invariant: equal-sized local batches reproduce the full-batch gradient
+Data parallelism gives each GPU a copy of the model and a different slice of the batch. Each process (rank) computes a local gradient. PyTorch DistributedDataParallel (DDP) synchronizes gradients so the replicas can apply the same update.
 
-Data parallelism (DP) replicates the model on $N$ GPUs and splits the batch across them. Each GPU runs its own forward and backward passes, after which an all-reduce **averages the gradients** so that every replica applies the same update.
+Suppose four examples contribute 1, 3, 5 and 7 to one gradient coordinate. GPU 0 averages the first pair to get 2. GPU 1 averages the second pair to get 6. Their average is 4, exactly the result of averaging all four examples together.
 
 {% include figure.liquid loading="eager" path="assets/img/blog/distributed/02/fig-1-dp-one-step.svg" class="img-fluid rounded" zoomable=true %}
 
-For equal-sized local batches and a sample-mean loss, its correctness rests on one line of arithmetic. Split the global batch $$\mathcal{B}$$ into $$\mathcal{B}_0,\dots,\mathcal{B}_{N-1}$$. Since the loss is a sample average,
+Let $N$ ranks split a batch $\mathcal{B}$ into equal parts $\mathcal{B}_k$. Each example has loss $\ell(x;\theta)$ at the same parameters $\theta$. The local gradient is
 
 $$
-\nabla L_{\mathcal{B}}(\theta) \;=\; \frac{1}{|\mathcal{B}|}\sum_{x\in\mathcal{B}} \nabla \ell(x;\theta)
-\;=\; \frac{1}{N}\sum_{k=0}^{N-1}\underbrace{\frac{1}{|\mathcal{B}_k|}\sum_{x\in\mathcal{B}_k} \nabla \ell(x;\theta)}_{\text{local gradient } g_k \text{ on rank } k}
+g_k = \frac{1}{\lvert\mathcal{B}_k\rvert}\sum_{x\in\mathcal{B}_k}\nabla_\theta\ell(x;\theta).
 $$
 
-**With equal-sized local batches and matching per-example computation, the all-reduced average equals the full-batch gradient in exact arithmetic.** Unequal local counts require count-weighted normalization. Token-averaged objectives likewise need consistent valid-token normalization across ranks. All replicas start from the same $\theta_0$, receive the same averaged gradient, and apply the same update at every step. They therefore remain synchronized. DP does not change the optimization problem. It distributes a large-batch computation. The engineering challenge is to schedule the all-reduce without making the rest of the step wait.
+Each example has weight $1/(N\lvert\mathcal{B}_k\rvert)$ after averaging across ranks. With equal counts that is exactly $1/\lvert\mathcal{B}\rvert$, giving the full-batch gradient
 
-We can estimate this cost using the formula from chapter #1. If the gradients occupy $S$ bytes, each GPU sends $2\frac{N-1}{N}S$ bytes per step. nanoGPT-124M uses fp32 gradients, so $S = 4\Psi \approx 498$ MB. At the all-reduce algorithm bandwidth measured on 8 GPUs, about 10.1 GB/s, an all-reduce with no overlap should take approximately **49 ms**. Section 4 compares this estimate with the measured overhead.
+$$
+\nabla_\theta L_{\mathcal{B}} = \frac{1}{N}\sum_{k=0}^{N-1}g_k.
+$$
+
+**What if the split is uneven?** Give GPU 0 only the first example and GPU 1 the other three. Averaging their means gives $(1+5)/2=3$. Weighting by counts restores $(1+3\times5)/4=4$. For token-averaged loss, count valid tokens. The argument assumes matching per-example computation and identical initial model and optimizer states.
+
+A ring all-reduce circulates chunks in two phases, reduce-scatter and all-gather. Each phase sends $N-1$ chunks of size $S/N$ per rank. If the gradients occupy $S$ bytes, each GPU sends $2\frac{N-1}{N}S$ bytes per step. nanoGPT-124M uses fp32 gradients, so $S = 4\Psi \approx 498$ MB. At the all-reduce algorithm bandwidth measured on 8 GPUs, about 10.1 GB/s, an all-reduce with no overlap should take approximately **49 ms**. Section 4 compares this estimate with the measured overhead.
 
 ## 2. Why naive DP is slow, and how DDP fixes it
 
@@ -106,11 +112,9 @@ Because summation commutes with all-reduce, **accumulating locally and synchroni
 
 ## 6. Ordinary DDP retains a complete model-state replica
 
-DDP reduces the visible **time** spent on communication but does not reduce model-state **memory**. Every GPU still stores a complete replica of the chosen model-state layout. The illustrative 16Ψ ledger in [chapter #0](/tutorials/distributed-training/why-a-single-gpu-is-never-enough/) assumes BF16 parameters and gradients, FP32 master parameters, and FP32 Adam states. This post's benchmark instead uses FP32 parameters and gradients with BF16 autocast, so its dtype accounting differs. With 8 GPUs, the same optimizer state is stored eight times.
+DDP reduces the visible **time** spent on communication but does not reduce model-state **memory**. Every GPU still stores a complete replica of the chosen model-state layout. The illustrative 16Ψ ledger in [chapter #0](/tutorials/distributed-training/why-a-single-gpu-is-never-enough/) assumes BF16 parameters and gradients, FP32 master parameters, and FP32 Adam states. This chapter's benchmark instead uses FP32 parameters and gradients with BF16 autocast, so its dtype accounting differs. With 8 GPUs, the same optimizer state is stored eight times.
 
 **Where PP fits.** A model replica can span multiple GPUs through PP and TP, while several such replicas process different data through DP. FSDP / ZeRO-3 provide another way to fit model state by sharding it. [Compare both options and inspect the groups in Distributed Systems](/tutorials/parallelism/#mesh).
-
-**Next: Data Parallelism, part 2, ZeRO's three-stage ledger.** chapter #1 showed that all-reduce consists of reduce-scatter followed by all-gather. After reduce-scatter, rank $k$ owns the complete reduced gradient for shard $k$. ZeRO lets that rank **store and update only** the matching optimizer-state shard, then all-gathers the updated parameters. Communication remains nearly unchanged while model-state memory is divided by $N$. The next chapter measures per-GPU memory across ZeRO stages 1, 2 and 3.
 
 ## 7. Summary
 

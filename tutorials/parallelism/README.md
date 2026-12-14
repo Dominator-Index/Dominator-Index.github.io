@@ -2,12 +2,14 @@
 
 Public URL: https://dominator-index.github.io/tutorials/parallelism/
 
-A bilingual companion to the distributed training chapters. Nine numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, a GPipe training step, and authored top-2 expert routes.
+A bilingual companion to the distributed training chapters. Nine numbered sections connect DP, state sharding, TP, PP, EP, SP/CP, pretraining, and RL generation. Three browser-local experiments illustrate logical GPU groups, GPipe and synchronous 1F1B schedules, and authored top-2 expert routes.
 
 - `index.html`: Chinese source narrative, numbered references, controls, and reading links. It remains readable without JavaScript.
 - `translations.js`: English translations keyed by normalized Chinese text, used by the shared KV Lab `i18n.js`. Update both languages together.
-- `compute.js`: pure GPU-group, forward-schedule, and example-route data. CommonJS export supports validation.
-- `app.js`: diagrams, accessible controls, theme, print action, and navigation state.
+- `compute.js`: pure GPU-group, pipeline schedule, and example-route data. CommonJS export supports validation.
+- `app.js`: GPU and expert routing diagrams.
+- `pipeline.js`: shared schedule player for the interactive guide and Chapter 7.
+- `chapters.js` and `chapters.css`: section navigation and layout for all training chapters. Theme, printing and progress use `shell.js`.
 - `styles.css`: local styles, including mobile and print layouts. Base layout and light/dark colors come from `../kv-cache/styles.css`.
 - `validate.cjs`: group coverage, pipeline dependencies, route arithmetic, bilingual coverage, and local-reference checks.
 

@@ -2,9 +2,9 @@
 layout: training
 chapter: 7
 short_title: "GPipe, 1F1B and pipeline bubbles"
-overview: pipe
+lead: "Four GPUs share a model. Follow one microbatch from token IDs to loss and back, then see what changes when a stage updates its weights early."
 permalink: /tutorials/distributed-training/the-geometry-of-pipeline-bubbles/
-title: "The Geometry Of Pipeline Bubbles"
+title: "Pipeline Parallelism"
 date: 2026-07-12 10:00:00
 description: "A derivation of the (p−1)/(m+p−1) pipeline-bubble fraction, how 1F1B reduces activation memory without changing that fraction, and measurements showing the per-microbatch costs omitted by the formula."
 thumbnail: assets/img/blog/distributed/07/fig-1-schedules.png
@@ -12,42 +12,53 @@ toc:
   sidebar: left
 ---
 
-> Pipeline bubbles come from dependencies between stages and microbatches. This chapter derives the fraction $(p-1)/(m+p-1)$, explains how 1F1B reduces activation memory without changing the bubble, and identifies the costs that the formula omits. A roughly 60-line GPipe implementation on 4 GPUs matches the formula within 0.9% at $m{=}1$.
-
-**Interactive companion:** [change PP and microbatch counts in Distributed Systems](/tutorials/parallelism/#pipeline), then [see PP combined with DP and TP](/tutorials/parallelism/#mesh).
-
 ## 1. Pipeline stages perform different parts of the model
 
-In DP, TP, SP and CP, every GPU performs the same type of operation on different data or tensor slices. Pipeline parallelism (PP) instead assigns **different layers** to different GPUs. The model is divided by depth into $p$ stages, and point-to-point sends and receives transfer activations and gradients across stage boundaries.
+A **stage** is a consecutive part of the model. Split a 12-block Transformer across four GPUs and a batch of 16 sequences into four **microbatches** of four sequences each. Every microbatch visits every GPU.
+
+| GPU | Stage | Forward computation |
+|---|---|---|
+| 0 | 1 | Token embedding and blocks 1–3 |
+| 1 | 2 | Blocks 4–6 |
+| 2 | 3 | Blocks 7–9 |
+| 3 | 4 | Blocks 10–12, final normalization, LM head and cross-entropy |
+
+GPU 0 sends the first microbatch’s activations to GPU 1 and starts the second microbatch. GPU 3 computes the loss and starts backward. Each stage accumulates its own parameter gradients and sends the gradient of its input to the previous stage. With tied embeddings replicated at the two ends, combine both contributions to the shared weight before updating.
 
 For a Transformer boundary, each microbatch typically sends an activation of logical shape $[b_{mb},s,h]$ forward and its gradient backward, before any additional tensor or sequence sharding. Here $b_{mb}$ counts sequences, $s$ is sequence length, and $h$ is hidden width. The experiment below flattens examples into rows, giving its simpler $[b_{rows},h]$ shape. Boundary communication follows activation size rather than the full model's parameter count. Its point-to-point pattern often makes PP attractive across nodes, while long sequences and network contention can still make transfers expensive.
 
-The trade-off is idle time between dependent stages. Stage 1 cannot begin a microbatch until stage 0 produces its activations, and stage 0 cannot begin its backward work until gradients return from later stages. This unavoidable idle region is the pipeline bubble.
+A stage waiting for input or gradients leaves an empty slot in the schedule. These slots form the **pipeline bubble**.
 
-## 2. Bubble geometry: a derivation by counting grid cells
+## 2. Counting pipeline bubbles
+{: #2-bubble-geometry-a-derivation-by-counting-grid-cells }
 
-Divide time into slots, where one slot represents one microbatch running through one stage. GPipe splits a batch into $m$ microbatches, executes all forward passes, and then executes all backward passes:
+In synchronous GPipe, all $m$ microbatches finish forward before backward starts. All stages use one consistent set of weights for the step. The optimizer updates after all gradients have accumulated.
 
-{% include figure.liquid loading="eager" path="assets/img/blog/distributed/07/fig-1-schedules.svg" class="img-fluid rounded" zoomable=true %}
+**Press Play and follow F1 down the grid, then B1 back up.** The number identifies a microbatch. Each row is a GPU. Each column represents one equal-duration slot. Dots are idle. This model ignores communication and optimizer time.
 
-In panel (b), with $p{=}4$ and $m{=}4$, the first microbatch needs $p$ slots to reach the final stage. Each later slot completes one additional microbatch, so forward spans $m+p-1$ slots. Backward has the same length. Each stage performs $2m$ working slots during a total span of $2(m+p-1)$ slots:
+{% include pipeline-schedule.html %}
+
+With four stages and four microbatches, the first output takes four slots. The remaining three arrive one per slot. Backward takes another seven slots. Each GPU works for eight of those fourteen slots, leaving six idle. Across four GPUs that gives 24 empty cells out of 56, or **42.9%**.
+
+For $p$ stages, each pass takes $p+m-1$ slots. Each stage does $2m$ units of work, so its idle fraction is
 
 $$
-\boxed{\ \text{bubble fraction} \;=\; \frac{2(m+p-1) - 2m}{2(m+p-1)} \;=\; \frac{p-1}{m+p-1}\ }
+\frac{2(m+p-1)-2m}{2(m+p-1)}=\frac{p-1}{m+p-1}.
 $$
 
 The formula gives three direct conclusions:
 
-1. **$m{=}1$ reduces to naive model parallelism** in panel (a). The bubble fraction is $(p-1)/p$, which means 75% idle time on 4 stages and 87.5% on 8 stages.
-2. **Increasing $m$ amortizes pipeline fill and drain.** Setting $m=4p$ gives a bubble near 19%, while $m=8p$ gives about 10%. Gradient accumulation already divides an optimizer step into multiple microbatches, so it naturally supplies the required $m$ (chapter #2).
+1. **$m{=}1$ reduces to naive model parallelism**. The bubble fraction is $(p-1)/p$, which means 75% idle time on 4 stages and 87.5% on 8 stages.
+2. **Increasing $m$ amortizes pipeline fill and drain.** Setting $m=4p$ gives a bubble near 19%, while $m=8p$ gives about 10%. Gradient accumulation already divides an optimizer step into multiple microbatches, so it naturally supplies the required $m$.
 3. **The idealized bubble fraction depends on schedule shape rather than kernel or link speed.** Faster operations shorten every slot but do not change the fraction of empty slots. Changing that fraction requires a different schedule.
 
 ## 3. 1F1B: the same bubble with lower activation memory
 
-GPipe retains activations for all $m$ microbatches until backward begins, so activation memory is **O(m)**. This conflicts with the need for a large $m$. 1F1B, or one-forward-one-backward in PipeDream-Flush, changes the order of operations. After a warm-up of $p-s$ forward passes for stage $s$, each stage alternates between one forward and one ready backward operation, as shown in panel (c):
+Backward needs intermediates from forward. With GPipe, stage 1 has to keep all $m$ sets of activations until the first backward pass reaches it.
 
-- **The total schedule length is the same as GPipe**, so the bubble fraction is unchanged. Panels (b) and (c) contain the same number of idle cells.
-- A stage retains activations for at most $O(p)$ microbatches, rather than $O(m)$, under this non-interleaved 1F1B schedule. Different stages have different warmup depths. For fixed $p$ and sufficiently many microbatches, increasing $m$ does not grow the number of retained activation sets.
+**Set the grid to four stages and eight microbatches.** Switch from GPipe to 1F1B. Both take 22 slots. Stage 1 now stores at most four sets of activations instead of eight. Later stages can release theirs even earlier.
+
+After warmup, **one forward, one backward (1F1B)** alternates a new forward pass with the oldest ready backward pass. For stage $s$ numbered from 1, this schedule holds at most $\min(m,p-s+1)$ microbatches at once. It still waits for every backward pass before updating weights.
 
 The activation bytes also depend on how many layers each stage owns. Fewer local layers and more in-flight microbatches can offset one another, so increasing PP does not guarantee a $1/PP$ reduction in peak activation memory.
 
@@ -73,9 +84,30 @@ The measurements show three effects:
 
 > **Boundary of the experiment.** The implementation uses GPipe with equal slot times and no overlap between communication and computation. Production systems overlap sends and receives with compute, backward often takes about twice as long as forward, and stages may be imbalanced, especially around embeddings and the language-model head. These factors change the optimal $m$ but not the trade-off between pipeline bubbles and per-microbatch overhead.
 
-## 5. Reading along in real source
+## 5. Asynchronous PP and stale gradients
+{: #async-pipeline }
 
-**PyTorch** provides `ScheduleGPipe` and `Schedule1F1B` in `torch.distributed.pipelining`. Their operation order corresponds directly to panels (b) and (c).
+Interleaving forward and backward does not by itself make training asynchronous. **Watch where the optimizer step lands.** In the following two traces, GPU 0 has already sent the activations of microbatch 2 when the gradient for microbatch 1 returns. A version number identifies the weights used by a pass. Waiting slots are omitted.
+
+**Synchronous PP** · Both microbatches see the same weights throughout the step.
+
+<div class="versions"><span>F1 · v0</span> → <b class="forward">F2 · v0</b> → <span>B1 · v0</span> → <b class="backward">B2 · v0</b> → <span>Update → v1</span></div>
+
+**Asynchronous PP** · Here the stage updates immediately and backward reads the latest weights.
+
+<div class="versions"><span>F1 · v0</span> → <b class="forward">F2 · v0</b> → <span>B1 · v0</span> → <span>Update → v1</span> → <b class="backward">B2 · v1</b> → <span>Update → v2</span></div>
+
+The second trace exposes two separate problems.
+
+1. **Inconsistent backward.** The downstream gradient for microbatch 2 refers to its activation under v0. Combining it with the local derivative under v1 can produce a gradient that does not match either computation. [Fresco](/tutorials/parallelism/fresco.html) constrains intervening updates to preserve the relevant activations.
+2. **Staleness.** Saving v0 for backward restores the original local derivative, but the update still lands on v1. If the optimizer has crossed a narrow loss valley, the old gradient can point the wrong way. [Basis Rotation](/tutorials/parallelism/basis-rotation.html) changes the coordinates used for adaptive scaling to reduce these oscillations.
+
+Avoiding a flush can improve utilization. Whether it helps training depends on both time per step and the number of steps to reach the same loss. The four-GPU measurements above cover synchronous GPipe only.
+
+## 6. Scheduling in code
+{: #5-reading-along-in-real-source }
+
+**PyTorch** provides `ScheduleGPipe` and `Schedule1F1B` in `torch.distributed.pipelining`. The two modes in the interactive grid illustrate their ordering with idealized equal-duration slots.
 
 **nanotron**: `AllForwardAllBackwardPipelineEngine` (= GPipe) and `OneForwardOneBackwardPipelineEngine` (= 1F1B) in `src/nanotron/parallel/pipeline_parallel/engine.py`, with p2p in `p2p.py`.
 
@@ -83,20 +115,14 @@ The measurements show three effects:
 
 **DeepSpeed** compiles schedules into instruction streams such as `LoadMicroBatch`, `ForwardPass` and `SendActivation` in `deepspeed/runtime/pipe/schedule.py`.
 
-## 6. Where production reports use PP
+## 7. Where production reports use PP
+{: #6-where-production-reports-use-pp }
 
 [DeepSeek-V3 §3.2](https://arxiv.org/html/2412.19437v2#S3.SS2) reports 16-way PP, 64-way EP, and ZeRO-1 DP, with DualPipe to overlap computation and communication. [GLM-5 §2.4](https://arxiv.org/html/2602.15763v1#S2.SS4) describes interleaved PP together with gradient sharding and activation offloading. For post-training, [Hunyuan-TurboS §5](https://arxiv.org/html/2505.15431v1#S5) explicitly includes PP on the RL training side.
 
-These are version- and phase-specific disclosures. RL rollout can use a different layout from parameter updates. In PP inference, each stage usually retains KV for its local layers. [The synthesis post](/tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/) connects these cases to expert routing and KV-cache placement.
+These are version- and phase-specific disclosures. RL rollout can use a different layout from parameter updates. In PP inference, each stage usually retains KV for its local layers.
 
-## 7. Summary
-
-1. PP communicates point-to-point boundary activations rather than parameter-sized collectives, but stage dependencies create idle time. Under equal slot times, the bubble fraction is $\frac{p-1}{m+p-1}$.
-2. With $m{=}1$, the idle fraction is $(p-1)/p$. The experiment matches this value within 0.9 percentage points. Increasing the number of microbatches amortizes pipeline fill and drain, which makes gradient accumulation a natural fit for PP.
-3. 1F1B keeps the same idealized bubble fraction while reducing activation memory from O(m) to O(p). It changes peak memory without changing the schedule length.
-4. Point-to-point latency, kernel launches and small-GEMM inefficiency create an optimal finite $m$. The geometric bubble formula captures dependency idle time but not these per-microbatch costs.
-
-**Next comes mixed precision and the numerical role of bf16 and fp32.** Earlier chapters used FSDP's `MixedPrecisionPolicy`, fp32 master parameters in ZeRO and fp32 gradient reductions without explaining their numerical purpose. The next chapter explains why computation can use bf16 while optimizer state remains fp32, and why fp16 requires loss scaling while bf16 usually does not.
+**Choosing a schedule.** If activation memory limits your batch, compare GPipe and synchronous 1F1B first. If stalls dominate, sweep the microbatch count at a fixed global batch. For asynchronous updates, also measure steps to target loss.
 
 ---
 

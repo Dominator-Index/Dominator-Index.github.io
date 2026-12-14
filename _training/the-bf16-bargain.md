@@ -2,7 +2,7 @@
 layout: training
 chapter: 8
 short_title: "BF16 and mixed precision"
-overview: precision
+lead: "Adding 0.0001 to a weight of 1 can leave it unchanged. How can a model train with BF16 arithmetic and still accumulate small updates?"
 permalink: /tutorials/distributed-training/the-bf16-bargain/
 title: "The bf16 Bargain: A Numerics Ledger For Mixed Precision"
 date: 2026-07-13 09:00:00
@@ -12,19 +12,11 @@ toc:
   sidebar: left
 ---
 
-> Mixed-precision training uses low precision for frequently processed tensors and high precision for persistent state. This explains why computation can use bf16, why optimizer states remain fp32, and why fp16 often needs loss scaling. In a small experiment, all-bf16 training appears to work and even obtains lower validation loss, but an update audit shows that 87% of late-training parameter updates would round to zero. At a smaller learning rate, training without an fp32 master copy stalls.
-
 ## 1. Precision choices left unexplained
 
-Earlier chapters used mixed precision in several places without explaining the numerical reasons:
+A BF16 value has the exponent range of FP32 but fewer bits for the significant digits. Near 1, neighboring BF16 numbers above 1 are spaced by about 0.0078. Rounding after every update can erase a small change before it accumulates.
 
-- chapter #0 counts 2 bytes per parameter but 12 bytes per parameter for master parameters and Adam states. **Why can computation use 2-byte values while optimizer state uses 4-byte values?**
-- chapter #3 uses $K=12$ for fp32 master parameters and the fp32 Adam states $m$ and $v$. **Why is a second parameter copy necessary?**
-- chapter #4's FSDP used `MixedPrecisionPolicy(param_dtype=bf16, reduce_dtype=fp32)`. **Why does the reduction get its own dtype?**
-
-One principle connects these choices:
-
-> **Individual multiplications can use lower precision, but long accumulations and persistent updates need higher precision.**
+A typical mixed-precision implementation uses BF16 for matrix products, retains an FP32 master weight for updates and keeps the two Adam moments in FP32. Gradient reductions may use their own precision because summing many contributions introduces a separate rounding error.
 
 ## 2. Precision and range are different things
 
@@ -115,7 +107,6 @@ The left panel reports the 5× GEMM throughput difference discussed in Section 3
 3. Updates below the stated $\lvert w\rvert/512$ threshold can round to no parameter change in bf16. The audit reaches 87% after learning-rate decay. The small default run hides this effect because rounding noise also reduces overfitting, but the constant-small-LR run separates the mechanisms: the no-master model stalls at 2.41 while mixed precision reaches 1.50.
 4. The 16Ψ and 18Ψ ledgers from chapter #0 consist of 2Ψ bf16 parameters, 4Ψ fp32 master parameters, 4Ψ each for Adam's $m$ and $v$, and either 2Ψ or 4Ψ for gradients depending on accumulation precision.
 
-The first nine chapters introduce four tools for evaluating a training system: communication volume from chapter #1, the $\Psi$ memory ledger, schedule geometry and numerical precision. Together they provide a way to evaluate a new parallel training method by identifying what it stores, what it communicates, when it waits and where it loses numerical information.
 
 ---
 

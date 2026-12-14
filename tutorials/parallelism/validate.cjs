@@ -21,18 +21,32 @@ for (const pp of [1, 2, 4])
   }
 for (const p of [2, 4, 8])
   for (const m of [1, 2, 4, 8, 16]) {
-    const c = C.pipeline(p, m);
-    assert.equal(c.slots, 2 * (m + p - 1));
-    assert.equal(c.cells.flat().filter((v) => v !== null).length, 2 * p * m);
-    for (let stage = 0; stage < p; stage++)
-      for (let micro = 0; micro < m; micro++) {
-        const f = "F" + (micro + 1), b = "B" + (micro + 1);
-        const start = c.cells[stage].indexOf(f), end = c.cells[stage].indexOf(b);
-        assert(start >= 0 && end > start && end >= c.slots / 2);
-        if (stage > 0) assert.equal(c.cells[stage - 1][start - 1], f);
-        if (stage < p - 1) assert.equal(c.cells[stage + 1][end - 1], b);
-      }
-    assert(Math.abs(c.idle - c.cells.flat().filter((v) => v === null).length / (p * c.slots)) < 1e-12);
+    for (const mode of ["GPipe", "1F1B"]) {
+      const c = C.pipeline(p, m, mode);
+      assert.equal(c.slots, 2 * (m + p - 1));
+      assert.equal(c.cells.flat().filter((v) => v !== null).length, 2 * p * m);
+      for (let stage = 0; stage < p; stage++)
+        for (let micro = 0; micro < m; micro++) {
+          const f = "F" + (micro + 1),
+            b = "B" + (micro + 1);
+          const start = c.cells[stage].indexOf(f),
+            end = c.cells[stage].indexOf(b);
+          assert(start >= 0 && end > start);
+          if (mode === "GPipe") assert(end >= c.slots / 2);
+          if (stage > 0) assert(c.cells[stage - 1].indexOf(f) < start);
+          if (stage < p - 1) assert(c.cells[stage + 1].indexOf(b) < end);
+        }
+      c.cells.forEach((row, stage) => {
+        let live = 0,
+          peak = 0;
+        for (const op of row) {
+          if (op) live += op.startsWith("F") ? 1 : -1;
+          peak = Math.max(peak, live);
+        }
+        assert.equal(peak, mode === "GPipe" ? m : Math.min(p - stage, m));
+      });
+      assert(Math.abs(c.idle - c.cells.flat().filter((v) => v === null).length / (p * c.slots)) < 1e-12);
+    }
   }
 assert.equal(C.pipeline(4, 1).idle, 0.75);
 assert(C.pipeline(4, 16).idle < C.pipeline(4, 4).idle);
@@ -76,5 +90,5 @@ for (const [zh, en] of entries) {
   assert(!/[\u3400-\u9fff]/.test(en), `Untranslated English: ${zh}`);
 }
 console.log(
-  "PASS: GPU group partitions, pipeline dependencies and idle fractions, top-2 routes, local assets, anchors, and English translation entries."
+  "PASS: GPU group partitions, pipeline dependencies and idle fractions, top-2 routes, local assets, anchors, and English translation entries.",
 );

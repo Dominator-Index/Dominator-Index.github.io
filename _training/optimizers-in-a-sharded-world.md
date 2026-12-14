@@ -2,7 +2,7 @@
 layout: training
 chapter: 9
 short_title: "Sharded optimizers · Muon and RMNP"
-overview: fsdp
+lead: "Two optimizers see the same sharded weight matrix. Why can one update each row locally while the other needs information from other GPUs?"
 permalink: /tutorials/distributed-training/optimizers-in-a-sharded-world/
 title: "Optimizers In A Sharded World: Muon's O(mn) Vs RMNP's Zero"
 date: 2026-07-13 10:00:00
@@ -12,11 +12,9 @@ toc:
   sidebar: left
 ---
 
-> An optimizer needs communication only when its preconditioner requires data outside the local parameter shard. Muon's Newton–Schulz orthogonalization depends on the full matrix, so sharded training must gather O(mn) values per matrix and schedule expensive matrix multiplications. RMNP normalizes each row independently. Its computation aligns with the sharding used by FSDP2 and row-block tensor parallelism, so it requires no optimizer-specific communication. Across all GPT-2 Large matrices on 8 GPUs, the measured preconditioning times are **5.3 ms for RMNP and 359.5 ms for Muon, a 67× difference**. Sharded and unsharded RMNP also produce identical updates (maximum difference 0).
-
 ## 1. Why row-aligned sharding matters
 
-Chapter #4 showed that FSDP2 shards each parameter along **dim-0**, so every GPU stores complete rows of each weight matrix. This layout is especially useful for an optimizer whose preconditioner also acts independently on rows: each rank can update its local rows without first reconstructing the full matrix.
+PyTorch Fully Sharded Data Parallel (FSDP2) normally splits a weight matrix along its first dimension. With four GPUs and 1,024 rows, each GPU owns 256 complete rows. This layout is especially useful for an optimizer whose preconditioner also acts independently on rows: each rank can update its local rows without first reconstructing the full matrix.
 
 Muon and RMNP are both matrix-aware optimizers. Following the theoretical convention in the RMNP paper, let the momentum matrix be $V_t\in\mathbb{R}^{m\times n}$ with $m<n$, and let $V_t=\mu V_{t-1}+G_t$. The communication arguments later in this chapter depend only on which rows are stored locally, not on the inequality $m<n$. The optimizers differ in how they transform $V_t$ into an update direction:
 

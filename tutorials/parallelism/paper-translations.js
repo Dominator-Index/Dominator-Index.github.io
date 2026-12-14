@@ -18,8 +18,12 @@ window.KV_TRANSLATIONS = {
   "保存前向时的权重可以重建当时的导数链，但算出的梯度仍要用在更新后的模型上。预测未来权重则依赖预测精度。Fresco 把干预时机提前到每次写入权重时。":
     "Stashing weights can reconstruct the original derivative chain, but the resulting gradient still applies to an older model. Predicting future weights introduces prediction error. Fresco intervenes when each update is written.",
   "梯度依赖哪个输出？": "Which output did backward see?",
-  "固定本段输入 x 和下游损失函数 $\\ell$。前向输出 $h_0=f(W,x)$，下游返回 $e_0=\\nabla\\ell(h_0)$。更新后令 $h_1=f(W',x)$，$J_1$ 是新参数处输出对参数的雅可比矩阵。":
-    "Hold the stage input x and downstream loss $\\ell$ fixed. Forward produces $h_0=f(W,x)$ and downstream returns $e_0=\\nabla\\ell(h_0)$. After an update let $h_1=f(W',x)$ and let $J_1$ be the output Jacobian with respect to the new parameters.",
+  "固定本段输入 $x$ 和下游损失函数 $\\ell$。前向时输出 $h_0=f(W,x)$，下游返回 $e_0=\\nabla\\ell(h_0)$。参数更新到 $W'$ 后，同一输入的输出变为 $h_1=f(W',x)$。":
+    "Keep the stage input $x$ and the downstream loss $\\ell$ fixed. The forward pass produces $h_0=f(W,x)$ and downstream returns $e_0=\\nabla\\ell(h_0)$. After the update to $W'$, the same input gives $h_1=f(W',x)$.",
+  "把参数和输出分别展平成 $p$ 维和 $d$ 维列向量。雅可比矩阵 $J_1$ 的第 $i$ 行、第 $j$ 列表示在新参数处，第 $j$ 个参数的微小变化对第 $i$ 个输出的影响。":
+    "Flatten the parameters and outputs into column vectors of length $p$ and $d$, respectively. Entry $(i,j)$ of the Jacobian $J_1$ measures how sensitive output $i$ is to parameter $j$ at the updated weights.",
+  "按链式法则，用新参数做反向时，沿用旧信号得到 $g_{\\mathrm{used}}=J_1^{\\mathsf T}e_0$。若重新计算下游信号，则得到 $g_{\\mathrm{fresh}}=J_1^{\\mathsf T}\\nabla\\ell(h_1)$。两者相减得到":
+    "By the chain rule, backpropagating the old signal through the updated stage gives $g_{\\mathrm{used}}=J_1^{\\mathsf T}e_0$. Recomputing the downstream signal gives $g_{\\mathrm{fresh}}=J_1^{\\mathsf T}\\nabla\\ell(h_1)$. Subtracting gives",
   "用一个标量例子检查这个差别。取 $\\ell(h)=\\frac{(h-1)^2}{2}$。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是 −0.5。这时旧信号连方向都错了。":
     "Check the sign with a scalar loss $\\ell(h)=\\frac{(h-1)^2}{2}$. At the old output 2 the returned derivative is +1. If an update moves the output to 0.5, recomputing gives −0.5. The old signal now points the wrong way.",
   "只要 $h_1=h_0$，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。":

@@ -2,7 +2,7 @@
 layout: training
 chapter: 0
 short_title: "Memory and the five parallel dimensions"
-overview: memory
+lead: "A 7B model needs 14 GB for BF16 weights. Why can a 96 GB GPU still run out of memory during training?"
 permalink: /tutorials/distributed-training/why-a-single-gpu-is-never-enough/
 title: "Why A Single GPU Is Never Enough: A Map Of 5D Parallelism"
 date: 2026-07-05 10:00:00
@@ -11,12 +11,6 @@ thumbnail: assets/img/blog/distributed/00/fig-2-5d-map.png
 toc:
   sidebar: left
 ---
-
-> A single GPU usually lacks both the memory and the compute needed to train a large model. This post explains those two limits through the 16Ψ memory ledger, then shows what each of the five parallelism dimensions splits. The rest of the series covers DP/DDP, ZeRO, FSDP, TP, SP/CP and PP one by one, with derivations, source-code references and experiments on an 8-GPU machine.
-
-**Series tutorial:** [Distributed training on eight GPUs](/tutorials/parallelism/training.html)
-
-**Interactive companion:** [Distributed Systems · 中文 / English](/tutorials/parallelism/) connects this map to GPU groups, pipeline schedules, MoE routing, and configurations disclosed in technical reports. [The synthesis post](/tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/) adds expert parallelism and the distinction between RL updates and rollout.
 
 ## 1. The two walls
 
@@ -30,7 +24,7 @@ $$
 \underbrace{2\Psi}_{\text{bf16 params}} + \underbrace{2\Psi}_{\text{bf16 grads}} + \underbrace{4\Psi}_{\text{fp32 master params}} + \underbrace{4\Psi + 4\Psi}_{\text{Adam } m,\ v} = \boxed{16\Psi \text{ bytes}}
 $$
 
-Under these assumptions, **model-state memory is eight times the BF16 weight size**. Actual implementations vary in gradient dtype, master-weight storage, optimizer states, and sharding. Three quarters of that total comes from fp32 master parameters and Adam states. chapter #8 explains why model parameters can use bf16 while optimizer states remain in fp32, and chapter #3 shows how ZeRO shards this 12Ψ of replicated state. A 7B model needs 14 GB for its bf16 parameters but **112 GB** for the full training state, which already exceeds our 96 GB GPUs. Activations require additional memory that grows with batch size and sequence length.
+Under these assumptions, **model-state memory is eight times the BF16 weight size**. Actual implementations vary in gradient dtype, master-weight storage, optimizer states, and sharding. Three quarters of that total comes from fp32 master parameters and Adam states. A 7B model needs 14 GB for its bf16 parameters but **112 GB** for the full training state, which already exceeds our 96 GB GPUs. Activations require additional memory that grows with batch size and sequence length.
 
 **The time limit.** Even if the model fits in memory, training requires roughly $6\Psi D$ FLOPs, where $D$ is the number of training tokens. The forward pass accounts for about $2\Psi D$ FLOPs and the backward pass for about $4\Psi D$. Training a 7B model on 1T tokens therefore requires $4.2\times 10^{22}$ FLOPs, or more than six years on one GPU at a realistic throughput of about 200 TFLOPS.
 
@@ -66,18 +60,7 @@ Every entry in the table's communication column uses the same six collective pri
 
 Chapter #1 therefore begins with these primitives. It defines each operation, derives the $2\frac{N-1}{N}S$ communication volume of ring all-reduce, and measures bandwidth and latency on our 8-GPU machine. Normalizing the measurements by the derived traffic factors explains why different collectives produce different raw bandwidth curves.
 
-## 4. Series roadmap
-
-1. **[Collective communication primitives](/tutorials/distributed-training/the-price-of-all-reduce/)**: how the all-reduce bill is computed
-2. **[Data parallelism, part 1](/tutorials/distributed-training/from-dp-to-ddp/)**: from DP to DDP, with bucketing and compute/comm overlap
-3. **[Data parallelism, part 2](/tutorials/distributed-training/zero-three-ledgers/)**: ZeRO's three-stage ledger of zero redundancy
-4. **[FSDP](/tutorials/distributed-training/fsdp-under-the-hood/)**: how PyTorch implements ZeRO-3 (FSDP1 vs FSDP2)
-5. **[Tensor parallelism](/tutorials/distributed-training/one-matrix-two-cuts/)**: Megatron's two cuts
-6. **[Sequence & context parallelism](/tutorials/distributed-training/splitting-the-sequence/)**: two ways to cut the sequence
-7. **[Pipeline parallelism](/tutorials/distributed-training/the-geometry-of-pipeline-bubbles/)**: the geometry of bubbles
-8. **[Mixed precision](/tutorials/distributed-training/the-bf16-bargain/)**: the numerics ledger of the bf16 era
-9. **[Optimizers in a sharded world](/tutorials/distributed-training/optimizers-in-a-sharded-world/)**: why row-local operators work well with distributed sharding
-10. **[Putting DP, TP, PP, and EP together](/tutorials/distributed-training/putting-dp-tp-pp-and-ep-together/)**: device groups, expert routing, and evidence from training reports
+## 4. Experimental setup
 
 All experiments run on one machine with 8× RTX PRO 6000 Blackwell GPUs (96 GB), PCIe without NVLink, PyTorch 2.9.1 and NCCL 2.27.5. Because the machine has no NVLink, communication bottlenecks are easier to observe.
 

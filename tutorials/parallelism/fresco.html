@@ -75,7 +75,7 @@
           <p class="tutorial-ref"><span>相关教程</span><a href="./#pipeline">同步流水线动画 · 跟随同一个微批次完成前向和反向</a></p>
           <figure>
             <a href="flow-fig.png"><img src="flow-fig.png" alt="Fresco · Fig. 1" /></a>
-            <figcaption>Dongyeop Lee, Namhoon Lee · Fig. 1</figcaption>
+            <figcaption>Figure 1</figcaption>
             <p>
               从左到右对照同一行。左图等所有微批次完成再更新，灰格是等待。右图把更新插入流水线。沿着同一个数字看，前向和反向之间可能隔着几次更新。
             </p>
@@ -91,9 +91,11 @@
             <h2>梯度依赖哪个输出？</h2>
           </div>
           <p>
-            固定本段输入 x 和下游损失函数 $\ell$。前向输出 $h_0=f(W,x)$，下游返回 $e_0=\nabla\ell(h_0)$。更新后令 $h_1=f(W',x)$，$J_1$
-            是新参数处输出对参数的雅可比矩阵。
-          </p>
+            固定本段输入 $x$ 和下游损失函数 $\ell$。前向时输出 $h_0=f(W,x)$，下游返回 $e_0=\nabla\ell(h_0)$。参数更新到 $W'$ 后，同一输入的输出变为 $h_1=f(W',x)$。</p>
+          <p>把参数和输出分别展平成 $p$ 维和 $d$ 维列向量。雅可比矩阵 $J_1$ 的第 $i$ 行、第 $j$ 列表示在新参数处，第 $j$ 个参数的微小变化对第 $i$ 个输出的影响。</p>
+          <div class="equation"><span data-tex>J_1=\left.\frac{\partial f(\theta,x)}{\partial\theta^{\mathsf T}}\right|_{\theta=W'}\in\mathbb R^{d\times p}</span></div>
+          <div class="equation"><span data-tex>(J_1)_{ij}=\left.\frac{\partial f_i(\theta,x)}{\partial\theta_j}\right|_{\theta=W'}</span></div>
+          <p>按链式法则，用新参数做反向时，沿用旧信号得到 $g_{\mathrm{used}}=J_1^{\mathsf T}e_0$。若重新计算下游信号，则得到 $g_{\mathrm{fresh}}=J_1^{\mathsf T}\nabla\ell(h_1)$。两者相减得到</p>
           <div class="equation"><span data-tex>g_{\mathrm{used}}-g_{\mathrm{fresh}}=J_1^{\mathsf T}\!\left[\nabla\ell(h_0)-\nabla\ell(h_1)\right]</span></div>
           <p>
             用一个标量例子检查这个差别。取 $\ell(h)=\frac{(h-1)^2}{2}$。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是
@@ -149,7 +151,7 @@
           </div>
           <figure>
             <a href="fresco-fig.png"><img src="fresco-fig.png" alt="Fresco · Fig. 4" /></a>
-            <figcaption>Dongyeop Lee, Namhoon Lee · Fig. 4</figcaption>
+            <figcaption>Figure 4</figcaption>
             <p>
               先看左上角 (a) 的流水线深度，再看 (b) 中同一损失水平对应的横坐标。其余六幅图分别固定算法改变深度。曲线越集中，算法对深度越不敏感。
             </p>

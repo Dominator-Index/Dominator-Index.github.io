@@ -1,0 +1,82 @@
+#markdown-content {
+  overflow-wrap: anywhere;
+}
+#markdown-content figure {
+  margin: 2rem 0;
+}
+#markdown-content figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: white;
+  cursor: zoom-in;
+}
+#markdown-content blockquote {
+  margin: 1.5rem 0;
+  padding: 0.35rem 1.25rem;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+}
+#markdown-content pre {
+  max-width: 100%;
+  overflow: auto;
+  overflow-wrap: normal;
+}
+#markdown-content mjx-container[display="true"] {
+  max-width: 100%;
+  overflow: auto;
+  padding: 1.1rem 0.5rem;
+  background: var(--soft);
+  border-radius: 10px;
+}
+#markdown-content table:not(#pipe-svg table) {
+  min-width: 100%;
+  width: max-content;
+  max-width: 100%;
+}
+#markdown-content summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#markdown-content .chapter-heading h2 {
+  margin: 0;
+}
+#markdown-content .chapter {
+  padding: 2.25rem 0;
+}
+.lesson-nav {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 2rem 0;
+  flex-wrap: wrap;
+}
+.versions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem 0;
+}
+.versions span,
+.versions b {
+  padding: 0.45rem 0.65rem;
+  border-radius: 7px;
+  background: var(--soft);
+  white-space: nowrap;
+}
+.versions .forward {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.versions .backward {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+@media print {
+  .lesson-nav,
+  #pipe-actions {
+    display: none;
+  }
+}

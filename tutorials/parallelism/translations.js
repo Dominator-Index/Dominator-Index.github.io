@@ -56,7 +56,7 @@ window.KV_TRANSLATIONS = {
   查看时间槽: "Inspect time slot",
   "Stage 是模型沿计算顺序切出的一段。这里用四张 GPU 训练一个含 12 个 Transformer block 的语言模型，每张卡负责一个 stage。把 16 条序列分成四个微批次，每批四条。四张卡接力处理同一批数据。": "A stage is a consecutive part of the model. Here four GPUs split a language model with 12 Transformer blocks into four stages, one per GPU. A batch of 16 sequences splits into four microbatches of four. All four GPUs work on each microbatch in turn.",
   "先跟着第一个微批次走。F1 把激活从第一张卡传到最后一张卡，B1 沿相反方向传回损失对激活的梯度。数字 1 标记数据批次，行号标记模型阶段。": "Follow microbatch 1. F1 sends activations from the first GPU to the last. B1 sends gradients of the loss with respect to those activations in reverse. The number identifies the microbatch, the row identifies the stage.",
-  "这里采用 GPipe，所有前向结束后再按微批次编号做反向。默认配置下，F1 在第 4 个时隙算完损失，B1 到第 8 个时隙才开始。各卡累积全部微批次的参数梯度，最后统一更新一次。": "This GPipe schedule finishes all forward passes before running backward in microbatch order. At the default settings F1 computes the loss in slot 4 and B1 starts in slot 8. Each GPU accumulates parameter gradients across microbatches before one synchronized optimizer step.",
+  "默认采用 GPipe，所有前向结束后再按微批次编号做反向。默认配置下，F1 在第 4 个时隙算完损失，B1 到第 8 个时隙才开始。各卡累积全部微批次的参数梯度，最后统一更新一次。": "The default GPipe schedule finishes all forward passes before running backward in microbatch order. At the default settings F1 computes the loss in slot 4 and B1 starts in slot 8. Each GPU accumulates parameter gradients across microbatches before one synchronized optimizer step.",
   "示例中 Embedding 和 LM Head 各有一份独立权重。如果共享权重且首尾各存一个副本，更新前要把两处的梯度贡献相加，并保持副本一致。最终归一化和 LM Head 也占用算力和显存，所以均分 block 未必能均衡负载。": "The embedding and LM head have separate weights here. If tied weights are replicated at both ends, sum their gradient contributions before the update and keep the copies synchronized. The final norm and LM head also cost compute and memory, so equal block counts can still leave the stages unbalanced.",
   "这个公式假设各 stage 用时相同，通信与调度额外成本为零。均衡的 GPipe 前向与反向各自填充、排空流水线，也得到相同的空闲比例。真实运行还会受阶段不均衡、小矩阵效率、链路竞争和调度方式影响。":
     "The formula assumes equal stage times and no extra communication or scheduling cost. Balanced GPipe fills and drains the forward and backward pipelines separately, giving the same idle fraction. Real performance also depends on stage imbalance, small-matrix efficiency, link contention, and scheduling.",
@@ -189,3 +189,5 @@ Object.assign(window.KV_TRANSLATIONS, {
   "Fresco · 更新时如何保护在途激活 →": "Fresco · Protecting in-flight activations →",
   "Basis Rotation · 为什么旧梯度会引起振荡 →": "Basis Rotation · Why stale gradients can cause oscillation →"
 });
+
+window.KV_TRANSLATIONS["调度方式"] = "Schedule";

@@ -2,7 +2,7 @@
 layout: training
 chapter: 5
 short_title: "Tensor parallelism"
-overview: tp
+lead: "Split a two-layer network across GPUs and follow the intermediate features. The order of the cuts determines where communication is needed."
 permalink: /tutorials/distributed-training/one-matrix-two-cuts/
 title: "One Matrix, Two Cuts: Tensor Parallelism From Scratch"
 date: 2026-07-10 10:00:00
@@ -12,11 +12,9 @@ toc:
   sidebar: left
 ---
 
-> Tensor parallelism divides the computation of a single layer. The nonlinearity requires a column-parallel layer to come before a row-parallel layer. A full backward derivation shows that **all weight-gradient computations remain local** and only activation boundaries communicate. We verify a hand-written column-plus-row MLP against a single-GPU implementation, then measure TP sizes 2, 4 and 8 on PCIe.
-
 ## 1. From sharded storage to sharded computation
 
-The preceding chapters covered replication and **storage sharding**. ZeRO-1/2 retain replicated parameters while sharding optimizer states and, for stage 2, gradients. ZeRO-3 / fully sharded FSDP also shard parameters and gather the current computation unit's weights before use. Without TP, each rank still performs the full matrix multiplication on its own data. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
+Sharding a weight matrix for storage does not automatically split its computation. ZeRO-1/2 retain replicated parameters while sharding optimizer states and, for stage 2, gradients. ZeRO-3 / fully sharded FSDP also shard parameters and gather the current computation unit's weights before use. Without TP, each rank still performs the full matrix multiplication on its own data. Tensor parallelism (TP) instead divides one multiplication, $Y = XW^\top$, across $N$ GPUs so that each performs roughly $1/N$ of the work.
 
 A matrix can be divided along either dimension. We use the PyTorch layout $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ and activations $X \in \mathbb{R}^{bs \times d_{\text{in}}}$, with $Y = XW^\top$:
 
@@ -137,8 +135,6 @@ Speed (one MLP forward, compute/communication decomposed):
 2. The backward derivation shows that **all weight-gradient computations are local**. Only activation boundaries communicate through $f$ in backward and $g$ in forward, giving four activation all-reduces per layer and step. The general test is whether every factor in each gradient multiplication is local.
 3. TP communication scales with activation size $bsh$, while DP communication scales with parameter count $\Psi$. Their volume ratio is $bs/3h$. Because TP collectives occur between layer computations and are difficult to overlap, TP is usually kept within a node.
 4. The implementation matches the single-GPU result up to floating-point summation order. On PCIe, compute time decreases with $N$ but total time remains flat because communication reaches 86% of the TP=8 runtime.
-
-**Next comes Sequence and Context Parallelism.** TP divides weights and layer computation, but each rank still stores full $[b \times s \times h]$ activations at region boundaries. Sequence parallelism shards the LayerNorm and dropout activations left replicated by TP, while context parallelism addresses the larger memory and compute cost of long-context attention.
 
 ---
 
