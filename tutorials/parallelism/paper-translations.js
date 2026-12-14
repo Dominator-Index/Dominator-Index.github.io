@@ -9,6 +9,8 @@ window.KV_TRANSLATIONS = {
   相关讲解: "Related guide",
   "教学示例，数值由下方公式计算。": "Illustrative calculation using the equations below.",
   "一次更新，两个微批次": "One update, two microbatches",
+  "先看同步流水线。四张卡各跑一段模型。第一张卡做完前向，要等最后一张卡算完损失、梯度一路传回来，才能完成这批数据的反向。同步训练把更新留到所有微批次都结束，代价是流水线排空时有卡闲着。":
+    "Start with four GPUs, each running one stage. After forward, the first GPU waits for the last to compute the loss and for the gradient to travel back. A synchronous schedule updates only after all microbatches finish. Some GPUs sit idle as the pipeline drains.",
   "想象 GPU 0 已经把第 3 个微批次的激活发给 GPU 1。此时第 1 个微批次的梯度返回，优化器准备修改 GPU 0 的权重。等第 3 批的梯度回来，它还能和新权重一起使用吗？":
     "GPU 0 sends the activations for microbatch 3 to GPU 1. The gradient for microbatch 1 arrives and the optimizer updates GPU 0. When the gradient for microbatch 3 returns, can we use it with the new weights?",
   "从左到右对照同一行。左图等所有微批次完成再更新，灰格是等待。右图把更新插入流水线。沿着同一个数字看，前向和反向之间可能隔着几次更新。":
@@ -18,9 +20,13 @@ window.KV_TRANSLATIONS = {
   "梯度依赖哪个输出？": "Which output did backward see?",
   "固定本段输入 x 和下游损失函数 ℓ。前向输出 h₀ = f(W,x)，下游返回 e₀ = ∇ℓ(h₀)。更新后令 h₁ = f(W′,x)，J₁ 是新参数处输出对参数的雅可比矩阵。":
     "Hold the stage input x and downstream loss ℓ fixed. Forward produces h₀ = f(W,x) and downstream returns e₀ = ∇ℓ(h₀). After an update let h₁ = f(W′,x) and let J₁ be the output Jacobian with respect to the new parameters.",
+  "用一个标量例子检查这个差别。取 ℓ(h) = (h − 1)² / 2。旧输出为 2 时，返回的导数为 +1。如果更新把输出移到 0.5，重新计算的导数就是 −0.5。这时旧信号连方向都错了。":
+    "Check the sign with a scalar loss ℓ(h) = (h − 1)² / 2. At the old output 2 the returned derivative is +1. If an update moves the output to 0.5, recomputing gives −0.5. The old signal now points the wrong way.",
   "只要 h₁ = h₀，括号就为零。参数可以变化，只需对这批输入保持输出一致。这是局部充分条件。若下游参数也发生变化，仅凭这个等式无法保证整个模型的梯度和重新计算完全相同。":
     "If h₁ = h₀, the bracket vanishes. Different parameters can produce the same output for these inputs. This is a local sufficient condition. If downstream parameters also move, this identity alone cannot guarantee agreement with full-model recomputation.",
   动手投影一次更新: "Project an update",
+  "怎样改了权重却不改输出？令 y = w₁x₁ + w₂x₂。假设等待反向的输入是 (1, 0)，输出只由 w₁ 决定。此时完全可以更新 w₂。把坐标轴换到输入方向上，这个观察就适用于任意非零输入。":
+    "How can weights change without changing an output? Take y = w₁x₁ + w₂x₂. For a pending input (1, 0), only w₁ determines the output. We can freely update w₂. Orient the axes along the input and this observation extends to any nonzero input.",
   "取线性层的一行权重。绿色箭头是优化器提出的单位更新，虚线是要保护的输入方向 q，紫色箭头是实际写入的更新。拖动夹角，看看保住输出需要放弃多少更新。":
     "Consider one row of a linear layer. Green shows a proposed unit update, the dashed line marks the protected input direction q, and purple shows the applied update. Vary the angle to see how much of the update survives.",
   更新与输入的夹角: "Angle between update and input",
@@ -29,23 +35,27 @@ window.KV_TRANSLATIONS = {
   "在 30° 时，原更新沿 q 的分量约为 0.866，投影后长度只剩 0.5。转到 90° 时，原更新本来就不影响该输入，全部保留。":
     "At 30° the component along q is about 0.866 and the projected length is only 0.5. At 90° the update already leaves that input unchanged and survives intact.",
   "保护多少方向？": "How many directions to protect?",
-  "如果输入张成整个空间，严格投影会让更新归零。实现中每个微批次只保留少量主方向，前向时入队，反向完成后移除。更新前合并仍在途的基，必要时压回秩 k，再用两次矩阵乘法做投影。偏置可通过在输入末尾补 1 一起处理。":
-    "If the inputs span the whole space, exact projection kills the update. The implementation queues a few leading directions at forward and removes them after backward. Before updating, it merges active bases, truncates to rank k if necessary, and projects with two matrix products. Appending a constant 1 to inputs includes the bias.",
-  "低秩保护允许未保留方向上的输出漂移。附录 B 分析的是软投影，在平滑性、延迟有界和保留足够下降方向等假设下得到收敛界。实际算法的硬投影不直接继承这个保证。":
-    "Low-rank protection allows drift outside the retained span. Appendix B bounds a soft projection under assumptions including smoothness, bounded delay and sufficient descent after projection. That guarantee does not directly cover the implemented hard projection.",
+  "再来一个输入 (0, 1)，两个权重都不能动了。深流水线里等待反向的输入越多，这种冲突越可能发生。论文把严格约束放宽到最重要的 k 个方向。每批前向时提取少量主方向，反向完成后移除。每次更新前合并队列中的基，再计算 Δ − (ΔQ)Qᵀ，避免显式构造大投影矩阵。":
+    "Add a second pending input (0, 1) and both weights are locked. More microbatches in flight make this conflict more likely. Fresco relaxes protection to k leading directions. A forward pass enqueues a small basis and backward retires it. Before each update the stage merges active bases and computes Δ − (ΔQ)Qᵀ without building a large projector.",
+  "关键假设是许多 token 的激活集中在相近方向。这样少量方向就能覆盖大部分激活能量。未覆盖的方向仍会漂移。第 6 节指出，增加 k 也会删除更多本来有用的更新，因此保护越强，训练未必越快。":
+    "The bet is that many tokens concentrate their activation energy in similar directions. A small basis can then protect much of that energy. Uncovered directions still drift. Section 6 points out that increasing k also removes useful updates, so stronger protection may slow learning.",
   怎样读实验结果: "Reading the results",
   "先看左上角 (a) 的流水线深度，再看 (b) 中同一损失水平对应的横坐标。其余六幅图分别固定算法改变深度。曲线越集中，算法对深度越不敏感。":
     "Start with pipeline depth in (a). In (b), compare horizontal positions at equal loss. Each remaining panel varies depth for one method. Tighter curves indicate less sensitivity to depth.",
-  "95M 模型在 32 个逻辑阶段下达到同一训练损失，相比 LWP 少用 43.2% 的迭代。图 5 报告实际耗时约少 30%。两者的差距来自每步额外工作，且墙钟实验单独选择了保护预算。实验用 8 张实体卡承载虚拟阶段。":
-    "At 32 logical stages the 95M model took 43.2% fewer iterations than LWP to reach the same training loss. Figure 5 reports about 30% less elapsed time. Projection adds work per step and the timing experiment tunes its rank budget separately. Eight physical GPUs hosted the virtual stages.",
-  "附录 C 和 D 中，按验证损失选出的比例是 96/384，按固定时间预算选出的是 48/384。复现时应同时报告吞吐和目标损失耗时。这个单种子实验无法给出跨模型的最佳秩。":
-    "Appendices C and D select 96/384 by evaluation loss and 48/384 under a fixed time budget. Report both throughput and time to target loss. A single-seed study cannot determine the best rank across architectures.",
+  "在 95M 模型、32 个流水线阶段下，Fresco 达到相同训练损失比 LWP 少用 43.2% 的迭代。投影需要额外计算，所以还要看图 5 的实际时间。作者报告到达目标损失的时间约缩短 30%。":
+    "At 32 stages on the 95M model, Fresco used 43.2% fewer iterations than LWP to reach the same training loss. Projection costs time, so Figure 5 checks elapsed time too. The authors report about 30% less time to target.",
+  "回到 GPU 0 的选择。保留历史权重的方案为旧版本付出约 2.67 GB，Fresco 保存激活子空间摘要约需 3 MB。这里比较的是额外状态。节省的代价是主动放弃部分更新方向。如果这些方向恰好对学习很重要，下一篇 Basis Rotation 给出了另一种思路。":
+    "Return to GPU 0. Stashing old weights required about 2.67 GB of extra state in this experiment. Fresco stored roughly 3 MB of activation summaries. That saving comes with a trade-off in update freedom. If the discarded directions matter for learning, Basis Rotation suggests another approach.",
   "同样晚一步，后果有多大？": "What makes a late gradient harmful?",
+  "仍看四张卡。GPU 0 把激活交给 GPU 1 后，梯度还得等后面三段完成前向和反向。即使保存旧权重，让这次求导完全正确，它描述的也是几次更新之前的模型。能否让这条迟到的梯度仍然有用？":
+    "Back to four GPUs. After GPU 0 sends activations to GPU 1, it waits for forward and backward through three downstream stages. Even if stashed weights make the derivative exact, it describes an older model. Can we keep that late gradient useful?",
   "考虑一段狭长的损失谷。沿谷底走时，晚一步收到的梯度可能仍然指向正确方向。横跨谷底时，旧梯度却可能把你推得更远。异步流水线前段等待反向的时间更长，期间还在连续更新，这种差别会被放大。":
     "Imagine a narrow valley in the loss surface. Along the valley a gradient from one step ago can still point the right way. After crossing the valley floor, the same delay can push you farther away. Early pipeline stages keep updating while waiting longer for backward, magnifying the difference.",
   "对同一个损失在旧位置做一阶展开。τ 是延迟的更新次数，H 是 Hessian。两次更新即使移动相同距离，在高曲率方向上的梯度也会变化得更快。这个局部近似隔离了参数漂移，实际训练还有采样噪声。":
     "Expand the gradient of one loss around the old point. The delay τ counts updates and H is the Hessian. Equal displacement changes the gradient more along a high-curvature direction. This local approximation isolates parameter drift. Training also introduces sampling noise.",
   "为什么坐标轴会影响 Adam？": "Why axes matter for Adam",
+  "先排除一种直觉解释。如果问题只由延迟步数决定，把同一条狭长的损失谷旋转一下，保持延迟不变，训练就不应该明显变差。作者在图 3 做了这个对照。":
+    "If delay length alone determined the slowdown, rotating the same narrow loss valley while keeping delay fixed should barely matter. Figure 3 tests that prediction.",
   "上排展示优化轨迹，下排追踪 Adam 沿主曲率方向的更新。左列中坐标轴和曲率方向对齐。右列中它们错开，更新在谷底两侧反复换向。把这种周期性和延迟叠加，旧方向就更容易在错误的时刻生效。":
     "The top panels show optimizer paths. The bottom panels track Adam updates along the dominant curvature direction. Axes align on the left. On the right they are misaligned and the update repeatedly changes sign. Delayed application can put an old direction into the wrong phase of this oscillation.",
   "普通梯度下降在正交旋转后再旋回，更新不变。Adam 会对每个坐标分别累计平方梯度并缩放。如果两个坐标都混入陡峭方向的信号，缩放就难以区分沿谷底前进和横穿谷底的运动。":
@@ -58,6 +68,8 @@ window.KV_TRANSLATIONS = {
     "R is a rotation matrix. At 45° both diagonal entries equal 5 and the off-diagonal entries are 4. The diagonal alone suggests equal steepness. At 0° the cross terms vanish and the contrast between 9 and 1 appears. A 90° turn simply swaps the axes and also aligns them.",
   "这个实验展示了坐标混合。Adam 实际使用梯度二阶矩，不能把图中的 Hessian 对角元直接当作 Adam 的分母。":
     "This experiment illustrates coordinate mixing. Adam uses gradient second moments. The Hessian diagonal shown here is not its denominator.",
+  "旋转前后，损失面的陡峭程度并没有改变。变化的是优化器能否把陡峭方向单独识别出来。这就给出一种不必改动流水线调度的办法，先把梯度表示在更合适的坐标系里，再运行自适应缩放。":
+    "Rotation leaves the steepness of the landscape unchanged. What changes is whether an optimizer can isolate the steep direction. This suggests a fix that leaves scheduling alone. Express the gradient in a better basis before applying adaptive scaling.",
   "如何给权重矩阵换基？": "Changing basis for a weight matrix",
   "把整个网络的 Hessian 存下来代价太大。论文算法 1 和 2 按权重矩阵处理。设 G 是收到的矩阵梯度，M 是在原坐标中维护的一阶动量，U 和 V 分别表示行、列空间的正交基。":
     "Storing a network-wide Hessian is prohibitively expensive. Algorithms 1 and 2 work per weight matrix. Let G be the arriving gradient, M the first moment kept in the original coordinates, and U and V the orthogonal bases on the two sides.",
@@ -68,10 +80,12 @@ window.KV_TRANSLATIONS = {
   "定理 3.1 依赖 Hessian 可用 Kronecker 分解的经验 Fisher 表示这一假设。在该条件下双侧旋转最小化逐元素绝对值之和。实际训练用近似基，并需付出刷新和旋转开销。":
     "Theorem 3.1 assumes a Kronecker-factored empirical Fisher representation of the Hessian. Under that condition bilateral rotation minimizes the sum of absolute matrix entries. Training uses estimated bases and pays for refreshing and applying them.",
   "两个比值，两个问题": "Two ratios answer different questions",
-  "固定 95M 模型。图 (b) 固定 P = 32，对比达到相同训练损失的步数，作者报告比最好的对照少 71.6%。图 (c–e) 固定算法，比较 P = 32 和 P = 1。Basis Rotation 的步数比为 1.27。图 5 和表 3 对 PipeDream-LR、Nesterov 的 4.24 和 5.43 标注顺序相反，但两处都显示这两种基线至少需要原来 4.24 倍的步数。":
-    "The model stays at 95M parameters. Panel (b) holds P = 32 fixed and compares steps to equal training loss. The authors report 71.6% fewer steps than the strongest baseline in that comparison. Panels (c–e) hold the method fixed and compare P = 32 with P = 1. Basis Rotation takes 1.27 times as many steps. Figure 5 and Table 3 reverse the assignment of 4.24 and 5.43 to PipeDream-LR and Nesterov. Both show that each baseline needs at least 4.24 times as many steps.",
-  "附录的更多优化器对照中，SOAP 的比值为 1.34，和 1.27 接近。图 20 的 81.7% 来自另外的 3B 模型部分训练曲线。不能把它当成墙钟加速比例，也不能拿它与 Fresco 的百分比直接排名。":
-    "The appendix reports a nearby ratio of 1.34 for SOAP. The 81.7% figure in Figure 20 comes from partial training curves for a separate 3B model. It does not measure wall-clock speedup or support a direct ranking against Fresco.",
+  "固定 95M 模型。图 5b 固定 P = 32，比较达到同一训练损失的步数，作者报告比该图最强基线少 71.6%。图 5c–e 改问同一种方法从 1 段扩到 32 段会慢多少。按正文图中标注，PipeDream-LR、Nesterov 和 Basis Rotation 的步数比分别为 4.24、5.43 和 1.27。":
+    "Hold the 95M model fixed. Figure 5b compares iterations to equal training loss at P = 32. The authors report 71.6% fewer steps than the strongest baseline in that panel. Panels 5c–e ask how much each method slows down going from 1 to 32 stages. The figure labels give step ratios of 4.24 for PipeDream-LR, 5.43 for Nesterov and 1.27 for Basis Rotation.",
+  "举个换算例子。如果某种方法单段需要 1000 步，步数比 1.27 就意味着 32 段需要 1270 步。这个比值衡量算法对延迟的敏感度。它没有告诉我们每步要花几秒，也不能拿它和 Fresco 报告的耗时降幅直接比较。":
+    "For example, a method taking 1,000 steps at one stage would need 1,270 at 32 stages with a ratio of 1.27. The ratio measures sensitivity to delay. It says nothing about seconds per step, so it cannot be compared directly with the elapsed-time saving in Fresco.",
+  "回到同一个微批次。Fresco 在梯度回来前限制写入，尽量让已经发出的激活保持有效。Basis Rotation 改变写入的方向和尺度，尽量让优化轨迹少来回振荡。前者关注导数链能否接上，后者关注旧方向到现在还有没有用。":
+    "Return to the same microbatch. Fresco constrains intervening updates to preserve the activations already sent. Basis Rotation changes the direction and scale of updates to reduce oscillations. The first asks whether the derivative chain still fits together. The second asks whether an old direction is still useful.",
   "复现时可以同时记录延迟梯度与当前梯度的夹角，以及每步耗时。前者检验方向是否更可靠，后者判断额外的旋转成本有没有抵消步数收益。":
     "For replication, log both the angle between delayed and fresh gradients and the time per step. The first tests directional reliability. The second reveals whether rotation overhead cancels the savings in steps.",
 };
