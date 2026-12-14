@@ -40,3 +40,9 @@ Assign 16 GPUs to parallel groups, inspect a pipeline one time slot at a time, a
 **中文 / English · 8 sections · 3 experiments · 11 references**
 
 [中文]({{ '/tutorials/parallelism/?lang=zh' | relative_url }}) · [English]({{ '/tutorials/parallelism/?lang=en' | relative_url }}) · [Companion blog]({{ '/blog/2026/putting-dp-tp-pp-and-ep-together/' | relative_url }})
+
+### 02B · Distributed training on eight GPUs
+
+[**分布式训练教程**]({{ '/tutorials/parallelism/training.html?lang=zh' | relative_url }}) · [**Distributed training tutorial**]({{ '/tutorials/parallelism/training.html?lang=en' | relative_url }})
+
+Can eight 80 GB GPUs train a 70B model? Compare DDP and ZeRO memory budgets, follow gradients through a ring, and explore why smaller pipeline bubbles can mean slower steps. Ten bilingual chapters link back to the original experiments.

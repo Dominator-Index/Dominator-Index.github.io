@@ -23,11 +23,11 @@
                   rank === selected ? "selected" : ""
                 }" data-rank="${rank}" aria-pressed="${rank === selected}" aria-label="GPU ${rank}, ${t(
                   "选择作为分组起点",
-                  "select as group origin"
+                  "select as group origin",
                 )}">GPU ${rank}<small>TP ${shard + 1}/${c.tp}</small></button>`;
-              }
-            ).join("")}</div>`
-        ).join("")}</div></div>`
+              },
+            ).join("")}</div>`,
+        ).join("")}</div></div>`,
     ).join("");
     const notes = {
       TP: ["这些 GPU 共同计算相同层的不同矩阵分片。", "These GPUs jointly compute different matrix shards of the same layers."],
@@ -56,7 +56,7 @@
       height = top + c.p * 44 + 28;
     const title = t(
       "前向流水线：行是 stage，列是时间槽，F 编号是 microbatch",
-      "Forward pipeline: rows are stages, columns are time slots, F numbers identify microbatches"
+      "Forward pipeline: rows are stages, columns are time slots, F numbers identify microbatches",
     );
     let svg = `<svg viewBox="0 0 ${w} ${height}" role="img" aria-labelledby="pipe-title pipe-desc"><title id="pipe-title">${title}</title><desc id="pipe-desc">p=${
       c.p
@@ -79,11 +79,11 @@
     const busy = c.cells.filter((row) => row[current] !== null).length;
     $("pipe-stats").textContent = t(
       `时间槽 ${current + 1}/${c.slots}：${busy}/${c.p} 个 stage 正在工作。整个前向的理想空闲比例 ${(100 * c.idle).toFixed(
-        1
+        1,
       )}%。Fₙ 是 microbatch n，圆点表示等待。`,
       `Slot ${current + 1}/${c.slots}: ${busy}/${c.p} stages are working. Ideal idle fraction over the whole forward: ${(100 * c.idle).toFixed(
-        1
-      )}%. Fₙ is microbatch n; dots indicate waiting.`
+        1,
+      )}%. Fₙ is microbatch n; dots indicate waiting.`,
     );
     $("pipe-slot").setAttribute("aria-valuetext", $("pipe-stats").textContent);
   }
@@ -102,14 +102,14 @@
               index >= 0 ? `<br/>${t("权重", "Weight")} ${route.weights[index]}` : ""
             }</span>`;
           })
-          .join("")}</div>`
+          .join("")}</div>`,
     ).join("");
     const remote = route.experts.filter((expert) => Math.floor(expert / 2) !== route.source).length;
     $("ep-note").textContent =
       `y = ${route.weights[0]}·E${route.experts[0]}(x) + ${route.weights[1]}·E${route.experts[1]}(x). ` +
       t(
         `本例有 ${remote} 个远端专家分支。落在同一目标 GPU 的 token 副本可打包传输，因此分支数不等于网络消息数。高亮专家处理当前 token，其余专家可以处理其他 token。`,
-        `This route has ${remote} remote expert branches. Copies destined for the same GPU can be packed, so branch count is not network-message count. Highlighted experts handle this token; other experts can serve other tokens.`
+        `This route has ${remote} remote expert branches. Copies destined for the same GPU can be packed, so branch count is not network-message count. Highlighted experts handle this token; other experts can serve other tokens.`,
       );
   }
   $("mesh-grid").addEventListener("click", (event) => {
@@ -123,65 +123,11 @@
   ["pipe-p", "pipe-m"].forEach((id) => $(id).addEventListener("change", renderPipeline));
   $("pipe-slot").addEventListener("input", renderPipeline);
   $("ep-token").addEventListener("change", renderExperts);
-  let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  try {
-    const saved = JSON.parse(localStorage.getItem("kv-lab-theme"));
-    if (["light", "dark"].includes(saved)) theme = saved;
-  } catch {
-    /* Optional storage. */
-  }
-  function renderTheme() {
-    document.documentElement.dataset.theme = theme;
-    $("theme-button").textContent = theme === "dark" ? t("浅色模式", "Light mode") : t("深色模式", "Dark mode");
-  }
-  $("theme-button").addEventListener("click", () => {
-    theme = theme === "dark" ? "light" : "dark";
-    renderTheme();
-    try {
-      localStorage.setItem("kv-lab-theme", JSON.stringify(theme));
-    } catch {
-      /* Optional storage. */
-    }
-  });
-  $("print-button").addEventListener("click", () => window.print());
-  function progress() {
-    const maximum = document.documentElement.scrollHeight - innerHeight;
-    const value = maximum > 0 ? Math.max(0, Math.min(100, (scrollY / maximum) * 100)) : 0;
-    $("progress-value").textContent = Math.round(value) + "%";
-    $("progress-bar").style.width = value + "%";
-    let active = "intuition";
-    document.querySelectorAll(".chapter").forEach((s) => {
-      if (s.getBoundingClientRect().top < 180) active = s.id;
-    });
-    document.querySelectorAll("#chapter-nav a").forEach((a) => {
-      const selected = a.hash === "#" + active;
-      a.classList.toggle("active", selected);
-      if (selected) a.setAttribute("aria-current", "location");
-      else a.removeAttribute("aria-current");
-    });
-  }
   function render() {
     renderMesh();
     renderPipeline();
     renderExperts();
-    renderTheme();
-    requestAnimationFrame(progress);
   }
   document.addEventListener("kv-languagechange", render);
-  let pending = false;
-  addEventListener(
-    "scroll",
-    () => {
-      if (!pending) {
-        pending = true;
-        requestAnimationFrame(() => {
-          progress();
-          pending = false;
-        });
-      }
-    },
-    { passive: true }
-  );
-  addEventListener("resize", progress);
   render();
 })();

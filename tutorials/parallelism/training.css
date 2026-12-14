@@ -1,0 +1,94 @@
+.bench {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 28px);
+  margin: 24px 0;
+  font-variant-numeric: tabular-nums;
+}
+.bench label,
+.key {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.bench select {
+  background: var(--soft);
+  color: var(--ink);
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.bench input {
+  flex: 1;
+  min-width: 70px;
+  width: 0;
+  accent-color: var(--accent);
+}
+.key,
+.strip {
+  font-size: 13px;
+}
+.key span:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+}
+.strip {
+  display: grid;
+  grid-template-columns: 58px 1fr 74px;
+  align-items: center;
+  gap: 6px;
+  line-height: 2.3;
+}
+.strip div {
+  display: flex;
+  background: var(--soft);
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.key span:first-child:before,
+.strip i:first-child,
+.fwd {
+  background: var(--accent);
+}
+.key span:nth-child(2):before,
+.strip i:nth-child(2),
+.bwd {
+  background: var(--purple);
+}
+#memory .key span:last-child:before,
+.strip i:last-child:nth-child(3) {
+  background: var(--blue);
+}
+.track {
+  display: grid;
+  gap: 1px;
+  height: 22px;
+  margin: 3px 0;
+}
+.track i:not([class]),
+#pipe .key span:last-child:before {
+  background: var(--line);
+}
+.bench > output {
+  display: block;
+  margin: 18px 0 0;
+  font-weight: 600;
+}
+#times {
+  margin-top: 14px;
+}
+#times .strip:not(.selected) i {
+  background: var(--muted);
+  opacity: 0.45;
+}
+.selected {
+  color: var(--accent);
+  font-weight: 700;
+}
