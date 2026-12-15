@@ -103,3 +103,31 @@ Object.assign(window.KV_TRANSLATIONS, {
   "第 08 章 §3 · 一次训练更新中保存的 Adam 状态": "Chapter 08 §3 · Adam state across a training step",
   "第 09 章 §2 · 矩阵分片后，优化器需要哪些数据？": "Chapter 09 §2 · Which matrix entries does a sharded optimizer need?"
 });
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "一步究竟有多长？": "What counts as one step?",
+  "哪种优化器受影响最小？": "Which optimizers tolerate delay?",
+  "怎样补上少走的一步？": "How does feedback work?",
+  "增加流水线深度会怎样？": "What changes with depth?",
+  "如果梯度只晚一次更新，代价有多大？在同一个 360M 模型上，AdamW 的验证损失增加了 0.278，Muon 只增加了 0.012。要读懂这个差距，先看作者怎样让所有阶段都只晚一步。": "What does one late update cost? On the same 360M model, validation loss rose by 0.278 for AdamW and just 0.012 for Muon. To interpret that gap, first see how the authors keep the delay to one update at every stage.",
+  "想象四张 GPU 各负责一段模型，每个小批次拆成四个微批次。同步训练会等 A 的反向全部结束、更新权重后再启动 B。PipeDream-2BW 让 B 提前进入流水线，保存两版权重，供每个批次的前向和反向读取同一版本。": "Imagine four GPUs, one stage each, and four microbatches per minibatch. Synchronous training finishes all of A’s backward passes and updates the weights before starting B. PipeDream-2BW starts B earlier and keeps two weight versions so each minibatch can use the same version for forward and backward.",
+  "B 开始前向": "B starts forward",
+  "A 触发更新": "A triggers an update",
+  "B 用旧版求梯度": "B uses saved weights",
+  "B 更新当前权重": "B updates live weights",
+  "沿同一阶段追踪相邻两个小批次。每格是一个事件，格宽不代表耗时。": "Two consecutive minibatches at one stage. Each cell is an event. Width does not encode time.",
+  "B 求导时使用 $W_0$，写入时已经是 $W_1$。两者相差一次优化器更新。论文使用的调度在每批微批次数 $M$ 满足 $M\\ge P-1$ 时，把 $P$ 个阶段的延迟都固定为一步。原始 PipeDream 每个微批次反向后就更新，前段可能跨过多次更新。": "B differentiates at $W_0$ and applies its update to $W_1$. One optimizer step separates them. With $M\\ge P-1$ microbatches per minibatch, the schedule studied here keeps that delay at one step across all $P$ stages. Original PipeDream updates after each microbatch backward pass, so early stages can cross several updates.",
+  "每个优化器都和自己的同步结果相比。条越短，延迟造成的损失增量越小。切换模型规模，再选择只看小差距，比较 Muon、SOAP 和 NAdam。": "Each optimizer has its own synchronous baseline. Shorter bars mean a smaller delay penalty. Switch model sizes and zoom in on small gaps to compare Muon, SOAP and NAdam.",
+  "模型": "Model",
+  "只看增量小于 0.05 的方法": "Only gaps below 0.05",
+  "SmolLM 最终验证损失。每行依次为同步值、异步值和差值。": "Final SmolLM validation loss. Each row shows sync → async and the difference.",
+  "以 360M 为例，Adan 的增量最小（0.010），但它的异步损失为 2.651，高于 Muon 的 2.590。只看增量会漏掉同步起点。SOAP 在旋转后的基上做逐坐标更新，表中没有单独测试原版 Shampoo。": "On 360M, Adan has the smallest gap (0.010), yet its asynchronous loss of 2.651 exceeds Muon’s 2.590. The gap alone hides where each optimizer started. SOAP applies coordinate-wise updates in a rotated basis. The table has no standalone Shampoo run.",
+  "作者还扫描了动量系数。较大的动量通常能缩小差距。一种解释是，相邻更新共享更多历史信息，晚一步拿到的方向也就更接近当前方向。图 4 排除了同步训练本身已发散的部分高动量设置。": "The authors also swept momentum. Higher momentum generally narrowed the gap. One explanation is that consecutive updates share more history, so yesterday’s direction better predicts the next one. Figure 4 excludes some high-momentum settings where synchronous training itself diverged.",
+  "把优化器给出的、准备从权重中减去的更新记为 $u_t$。第 $t$ 步只能拿到 $u_{t-1}$。这时也知道了上一步原本想用的更新，与当时可用的 $u_{t-2}$ 相差多少。误差反馈（EF）把这个差补到当前更新里。": "Let $u_t$ be the optimizer update to subtract from the weights. At step $t$, only $u_{t-1}$ has arrived. We can now compare what we wanted one step ago with the $u_{t-2}$ available then. Error feedback (EF) adds that difference to the current delayed update.",
+  "如果相邻更新相同，补偿为零。如果某个坐标的更新连续从 2 变到 3，EF 会沿趋势外推到 4。若下一步恰好反向，外推就可能加重误差。这个例子只解释公式，下面是论文实测结果。": "Equal updates give zero correction. If one coordinate goes from 2 to 3, EF extrapolates to 4. A sudden reversal could make that prediction worse. This example illustrates the rule. The results below are measured values.",
+  "选择优化器": "Optimizer",
+  "固定为 360M。差值用表中显示的三位小数计算。": "360M only. Differences use the three decimals printed in the table.",
+  "Muon 加反馈后从 2.590 降到 2.583，NAdam 却从 2.694 升到 2.703。作者随后用 Muon 在 200B 个 token 上训练 10B MoE。表 3 中同步为 1.906，异步为 1.911，异步加反馈为 1.906，按报告精度与同步持平。": "EF takes Muon from 2.590 to 2.583 but raises NAdam from 2.694 to 2.703. The authors then trained a 10B MoE with Muon on 200B tokens. Table 3 reports 1.906 for sync, 1.911 for async and 1.906 for async with EF, matching sync at the reported precision.",
+  "图 6 换回原始 PipeDream，测试 4、8、16 个阶段。Muon 和 SOAP 通常比 NAdam 更稳健，但更深的流水线仍然存在退化。这里每次更新的有效批量也缩小到同步批量的 $1/P$，不能把所有变化都归因于延迟。": "Figure 6 returns to original PipeDream with 4, 8 and 16 stages. Muon and SOAP generally tolerate delay better than NAdam, but deeper pipelines still degrade. The effective batch per update also drops to $1/P$ of the synchronous batch, so delay alone cannot explain every change.",
+  "读这三篇论文时，先判断问题出现在哪一步。前向和反向读到了不同权重，先看 Fresco 如何保护在途激活。版本一致但梯度已经过期，再看 Basis Rotation 如何缓解振荡，以及本文怎样用优化器和误差反馈减少一步延迟的影响。": "First locate the problem. If forward and backward read different weights, see how Fresco protects in-flight activations. If the versions match but the gradient arrives late, compare Basis Rotation’s approach to oscillations with this paper’s optimizer choices and feedback rule."
+});

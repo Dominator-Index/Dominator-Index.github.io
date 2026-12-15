@@ -1,0 +1,97 @@
+.delay-flow ol,
+#ef-result {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.65rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.delay-flow li,
+#ef-result div {
+  display: grid;
+  gap: 0.45rem;
+  border-top: 3px solid var(--accent);
+  background: var(--soft);
+  padding: 0.8rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.delay-flow li:nth-child(even) {
+  border-color: var(--purple);
+}
+.delay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.delay-controls,
+.delay-ef label {
+  font-size: 0.92rem;
+}
+.delay-controls select,
+.delay-ef select {
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+}
+#loss-bars,
+#ef-result {
+  margin-top: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.delay-row {
+  display: grid;
+  grid-template-columns: 1fr auto 4.5em;
+  gap: 0.16rem 0.45rem;
+  align-items: center;
+  font-size: 0.88rem;
+  margin-bottom: 0.55rem;
+}
+.delay-row strong {
+  text-align: right;
+  color: var(--accent);
+}
+.delay-row div {
+  grid-column: 1/-1;
+  background: var(--soft);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.delay-row i {
+  display: block;
+  background: var(--accent);
+  height: 7px;
+}
+#ef-result {
+  grid-template-columns: repeat(3, 1fr);
+}
+#ef-result strong {
+  grid-column: 1/-1;
+}
+#ef-result b {
+  font-size: 1.3rem;
+}
+#ef-result div:nth-child(2) {
+  border-color: var(--purple);
+}
+@media (max-width: 760px) {
+  .delay-flow ol {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #ef-result div {
+    padding: 0.35rem;
+    font-size: 0.8rem;
+  }
+  #ef-result b {
+    font-size: 1rem;
+  }
+  .delay-row {
+    font-size: 0.78rem;
+  }
+}

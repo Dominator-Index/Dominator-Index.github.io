@@ -258,7 +258,8 @@
           <p>同步 1F1B 可以交替做前向和反向，只要同一步内使用一致的权重版本。判断是否异步，要看更新能否越过仍在等待反向的微批次。下排中，第 1 批先触发更新，第 2 批返回的梯度却对应旧输出。</p>
           <p>如果 B2 改用保存的 v0，就能恢复这段前向对应的导数链，但算出的梯度仍要应用到 v1。前一种问题是前后向不一致，后一种是梯度过期。</p>
           <p><a href="fresco.html">Fresco · 更新时如何保护在途激活 →</a><br>
-          <a href="basis-rotation.html">Basis Rotation · 为什么旧梯度会引起振荡 →</a></p>
+          <a href="basis-rotation.html">Basis Rotation · 为什么旧梯度会引起振荡 →</a><br>
+          <a href="one-step-gradient-delay.html">One-Step Gradient Delay · 同样晚一步，为什么 Muon 更稳？ →</a></p>
         </section>
         <section id="experts" class="chapter">
           <div class="chapter-heading">
@@ -531,6 +532,13 @@
               <p>Hyunji Jung, Sungbin Shin, Namhoon Lee</p>
               <p>为什么延迟越长，自适应优化器的更新越容易偏离当前方向？作者将优化器的坐标系旋转到近似的 Hessian 特征基，减轻逐坐标缩放带来的振荡。</p>
               <a href="basis-rotation.html">阅读图解 →</a>
+            </article>
+            <article class="resource-card" id="paper-delay">
+              <div class="resource-meta"><strong>One-Step Gradient Delay</strong><span>ICML 2026</span></div>
+              <h3><a href="one-step-gradient-delay.html">One-Step Gradient Delay is Not a Barrier for Large-Scale Asynchronous Pipeline Parallel LLM Pretraining</a></h3>
+              <p>Philip Zmushko, Egor Petrov, Nursultan Abdullaev, Mikhail Khrushchev, Samuel Horváth</p>
+              <p>同样晚一次更新，为什么 Muon 和 AdamW 的损失增量相差这么大？切换模型规模，比较十种优化器，再看看误差反馈何时有效。</p>
+              <a href="one-step-gradient-delay.html">阅读图解 →</a>
             </article>
           </div>
         </section>

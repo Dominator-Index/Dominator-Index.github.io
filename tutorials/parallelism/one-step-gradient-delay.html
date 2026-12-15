@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN" data-title-zh="One-Step Gradient Delay" data-title-en="One-Step Gradient Delay">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>One-Step Gradient Delay · Zhuoli Ouyang</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../kv-cache/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="paper-translations.js"></script>
+    <script defer src="../kv-cache/katex.min.js"></script>
+    <script defer src="../kv-cache/i18n.js"></script>
+    <link rel="stylesheet" href="papers.css" />
+    <script defer src="shell.js"></script>
+    <script defer src="delay.js"></script>
+    <link rel="stylesheet" href="delay.css" />
+    <link rel="stylesheet" href="../kv-cache/katex.min.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="topbar">
+      <a class="brand" href="../../"
+        ><span class="brand-mark" aria-hidden="true">D<span>/</span>S</span
+        ><span><strong>Distributed Systems</strong><small>Zhuoli Ouyang · Research notes</small></span></a
+      >
+      <div class="top-actions">
+        <button type="button" class="language-switch" data-language-control lang="en" aria-label="Switch to English">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+            <path d="M2.5 12h19" />
+          </svg>
+          <span>English</span>
+        </button>
+        <a href="../#async-pp">教程目录</a><button id="theme-button" class="text-button">深色模式</button
+        ><button id="print-button" class="text-button">打印 / PDF</button>
+      </div>
+    </header>
+    <span id="language-status" class="sr-only" aria-live="polite" data-language-control></span>
+    <div class="shell">
+      <aside class="sidebar" aria-label="教程目录">
+        <div class="sidebar-label">学习路线 <span>01—04</span></div>
+        <nav id="chapter-nav">
+          <a href="#s1"><span>01</span>一步究竟有多长？</a><a href="#s2"><span>02</span>哪种优化器受影响最小？</a
+          ><a href="#s3"><span>03</span>怎样补上少走的一步？</a><a href="#s4"><span>04</span>增加流水线深度会怎样？</a>
+        </nav>
+        <div class="reading-progress">
+          <div class="progress-label"><span>阅读位置</span><span id="progress-value">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+      </aside>
+      <main id="main">
+        <section class="hero">
+          <div class="eyebrow">ICML 2026 / ASYNC PIPELINE PARALLELISM</div>
+          <h1>One-Step Gradient Delay</h1>
+          <p class="hero-deck">
+            One-Step Gradient Delay is Not a Barrier for Large-Scale Asynchronous Pipeline Parallel LLM Pretraining
+          </p>
+          <div class="hero-meta">Philip Zmushko, Egor Petrov, Nursultan Abdullaev, Mikhail Khrushchev, Samuel Horváth</div>
+          <p class="tutorial-ref">
+            <span>相关教程</span><a href="./#async-pipeline">异步流水线并行 · 为什么梯度回来时权重已经变了？</a>
+          </p>
+        </section>
+        <section class="chapter" id="s1">
+          <div class="chapter-heading">
+            <span class="chapter-number">01</span>
+            <h2>一步究竟有多长？</h2>
+          </div>
+          <p>
+            如果梯度只晚一次更新，代价有多大？在同一个 360M 模型上，AdamW 的验证损失增加了 0.278，Muon 只增加了
+            0.012。要读懂这个差距，先看作者怎样让所有阶段都只晚一步。
+          </p>
+          <p>
+            想象四张 GPU 各负责一段模型，每个小批次拆成四个微批次。同步训练会等 A 的反向全部结束、更新权重后再启动 B。PipeDream-2BW 让
+            B 提前进入流水线，保存两版权重，供每个批次的前向和反向读取同一版本。
+          </p>
+          <figure class="delay-flow">
+            <ol>
+              <li><b>B · FWD</b><span>B 开始前向</span><span data-tex>W_0</span></li>
+              <li><b>A · BWD</b><span>A 触发更新</span><span data-tex>W_0\to W_1</span></li>
+              <li><b>B · BWD</b><span>B 用旧版求梯度</span><span data-tex>g_B(W_0)</span></li>
+              <li><b>B · OPT</b><span>B 更新当前权重</span><span data-tex>W_1\to W_2</span></li>
+            </ol>
+            <figcaption>沿同一阶段追踪相邻两个小批次。每格是一个事件，格宽不代表耗时。</figcaption>
+          </figure>
+          <p>
+            B 求导时使用 $W_0$，写入时已经是 $W_1$。两者相差一次优化器更新。论文使用的调度在每批微批次数 $M$ 满足 $M\ge P-1$ 时，把 $P$
+            个阶段的延迟都固定为一步。原始 PipeDream 每个微批次反向后就更新，前段可能跨过多次更新。
+          </p>
+        </section>
+        <section class="chapter" id="s2">
+          <div class="chapter-heading">
+            <span class="chapter-number">02</span>
+            <h2>哪种优化器受影响最小？</h2>
+          </div>
+          <p>
+            每个优化器都和自己的同步结果相比。条越短，延迟造成的损失增量越小。切换模型规模，再选择只看小差距，比较 Muon、SOAP 和
+            NAdam。
+          </p>
+          <div class="equation"><span data-tex>\Delta L=L_{\mathrm{async}}-L_{\mathrm{sync}}</span></div>
+          <figure class="delay-plot">
+            <div class="delay-controls">
+              <label
+                >模型
+                <select id="size">
+                  <option>360M</option>
+                  <option>135M</option>
+                </select></label
+              ><label><input type="checkbox" id="zoom" /> 只看增量小于 0.05 的方法</label>
+            </div>
+            <div id="loss-bars" aria-live="polite"></div>
+            <figcaption>
+              <a href="https://arxiv.org/pdf/2606.30634#page=4">Table 1 ↗</a> · <span>SmolLM 最终验证损失。每行依次为同步值、异步值和差值。</span>
+            </figcaption>
+          </figure>
+          <p>
+            以 360M 为例，Adan 的增量最小（0.010），但它的异步损失为 2.651，高于 Muon 的 2.590。只看增量会漏掉同步起点。SOAP
+            在旋转后的基上做逐坐标更新，表中没有单独测试原版 Shampoo。
+          </p>
+          <p>
+            作者还扫描了动量系数。较大的动量通常能缩小差距。一种解释是，相邻更新共享更多历史信息，晚一步拿到的方向也就更接近当前方向。图
+            4 排除了同步训练本身已发散的部分高动量设置。
+          </p>
+        </section>
+        <section class="chapter" id="s3">
+          <div class="chapter-heading">
+            <span class="chapter-number">03</span>
+            <h2>怎样补上少走的一步？</h2>
+          </div>
+          <p>
+            把优化器给出的、准备从权重中减去的更新记为 $u_t$。第 $t$ 步只能拿到
+            $u_{t-1}$。这时也知道了上一步原本想用的更新，与当时可用的 $u_{t-2}$ 相差多少。误差反馈（EF）把这个差补到当前更新里。
+          </p>
+          <div class="equation"><span data-tex>x_{t+1}=x_t-\big[u_{t-1}+(u_{t-1}-u_{t-2})\big]</span></div>
+          <p>
+            如果相邻更新相同，补偿为零。如果某个坐标的更新连续从 2 变到 3，EF 会沿趋势外推到
+            4。若下一步恰好反向，外推就可能加重误差。这个例子只解释公式，下面是论文实测结果。
+          </p>
+          <figure class="delay-ef">
+            <label
+              >选择优化器
+              <select id="opt"></select
+            ></label>
+            <div id="ef-result" aria-live="polite"></div>
+            <figcaption>
+              <a href="https://arxiv.org/pdf/2606.30634#page=6">Table 2 ↗</a> · <span>固定为 360M。差值用表中显示的三位小数计算。</span>
+            </figcaption>
+          </figure>
+          <p>
+            Muon 加反馈后从 2.590 降到 2.583，NAdam 却从 2.694 升到 2.703。作者随后用 Muon 在 200B 个 token 上训练 10B MoE。表 3
+            中同步为 1.906，异步为 1.911，异步加反馈为 1.906，按报告精度与同步持平。
+          </p>
+        </section>
+        <section class="chapter" id="s4">
+          <div class="chapter-heading">
+            <span class="chapter-number">04</span>
+            <h2>增加流水线深度会怎样？</h2>
+          </div>
+          <p>
+            图 6 换回原始 PipeDream，测试 4、8、16 个阶段。Muon 和 SOAP 通常比 NAdam
+            更稳健，但更深的流水线仍然存在退化。这里每次更新的有效批量也缩小到同步批量的 $1/P$，不能把所有变化都归因于延迟。
+          </p>
+          <p>
+            读这三篇论文时，先判断问题出现在哪一步。前向和反向读到了不同权重，先看 Fresco
+            如何保护在途激活。版本一致但梯度已经过期，再看 Basis Rotation
+            如何缓解振荡，以及本文怎样用优化器和误差反馈减少一步延迟的影响。
+          </p>
+          <p class="tutorial-ref">
+            <span>相关讲解</span><a href="fresco.html">Fresco</a> · <a href="basis-rotation.html">Basis Rotation</a>
+          </p>
+          <p>
+            <span>论文原文</span> · <a href="https://proceedings.mlr.press/v306/zmushko26a.html">ICML 2026</a> ·
+            <a href="https://arxiv.org/pdf/2606.30634">PDF ↗</a> · <a href="https://arxiv.org/pdf/2606.30634#page=9">Figure 6 ↗</a>
+          </p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

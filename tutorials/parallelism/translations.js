@@ -191,3 +191,8 @@ Object.assign(window.KV_TRANSLATIONS, {
 });
 
 window.KV_TRANSLATIONS["调度方式"] = "Schedule";
+
+Object.assign(window.KV_TRANSLATIONS, {
+  "One-Step Gradient Delay · 同样晚一步，为什么 Muon 更稳？ →": "One-Step Gradient Delay · Why does Muon handle delay better? →",
+  "同样晚一次更新，为什么 Muon 和 AdamW 的损失增量相差这么大？切换模型规模，比较十种优化器，再看看误差反馈何时有效。": "Why does a one-step delay cost AdamW more than Muon? Compare ten optimizers at two model sizes and see when error feedback helps."
+});
